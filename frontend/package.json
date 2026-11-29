@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/invoiceMath.test.ts"
+    "test": "node --test src/lib/*.test.ts"
   },
   "dependencies": {
     "jspdf": "^4.2.1",

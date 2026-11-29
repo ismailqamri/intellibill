@@ -8,6 +8,8 @@ const matchingService = require("../services/matchingService");
 
 const VALID_PAYMENT_METHODS = ["cash", "upi", "bank", "card"];
 
+const roundMoney = (value) => Math.round((Number(value) || 0) * 100) / 100;
+
 // Validate Payment Details
 const validatePayment = (payment) => {
   if (!payment || typeof payment !== "object") {
@@ -199,6 +201,7 @@ exports.createPurchase = async (req, res) => {
       billNumber,
       purchaseDate,
       items,
+      additionalCharges = [],
       taxableAmount,
       cgst = 0,
       sgst = 0,
@@ -391,6 +394,15 @@ exports.createPurchase = async (req, res) => {
       billNumber: billNumber.trim(),
       purchaseDate,
       items,
+      additionalCharges: Array.isArray(additionalCharges)
+        ? additionalCharges.map((charge) => ({
+            name: String(charge.name || "").trim(),
+            hsnCode: charge.hsnCode || "",
+            gstRate: Number(charge.gstRate) || 0,
+            amount: Number(charge.amount) || 0,
+            type: "charge",
+          })).filter((charge) => charge.name && charge.amount > 0)
+        : [],
       taxableAmount: Number(taxableAmount) || 0,
       cgst: Number(cgst) || 0,
       sgst: Number(sgst) || 0,
@@ -533,6 +545,7 @@ exports.confirmOcrPurchase = async (req, res) => {
       billNumber,
       purchaseDate,
       items,
+      additionalCharges = [],
       taxableAmount,
       cgst = 0,
       sgst = 0,
@@ -752,6 +765,53 @@ exports.confirmOcrPurchase = async (req, res) => {
       });
     }
 
+    const processedAdditionalCharges = Array.isArray(additionalCharges)
+      ? additionalCharges
+          .map((charge) => ({
+            name: String(charge.name || "").trim(),
+            hsnCode: charge.hsnCode || "",
+            gstRate: Number(charge.gstRate) || 0,
+            amount: Number(charge.amount) || 0,
+            type: "charge",
+          }))
+          .filter((charge) => charge.name && charge.amount > 0)
+      : [];
+
+    const computedTaxable = roundMoney(
+      processedItems.reduce((sum, item) => sum + Number(item.amount || 0), 0) +
+        processedAdditionalCharges.reduce(
+          (sum, charge) => sum + Number(charge.amount || 0),
+          0
+        )
+    );
+
+    const computedTotalTax = roundMoney(
+      [...processedItems, ...processedAdditionalCharges].reduce(
+        (sum, line) =>
+          sum + (Number(line.amount || 0) * Number(line.gstRate || 0)) / 100,
+        0
+      )
+    );
+
+    const submittedTaxable = roundMoney(taxableAmount);
+    const submittedTax = roundMoney(totalTax);
+    const submittedGrandTotal = roundMoney(grandTotal);
+    const computedGrandTotal = roundMoney(
+      computedTaxable + submittedTax + Number(roundOff || 0)
+    );
+
+    if (
+      Math.abs(computedTaxable - submittedTaxable) > 0.05 ||
+      Math.abs(computedTotalTax - submittedTax) > 0.05 ||
+      Math.abs(computedGrandTotal - submittedGrandTotal) > 0.05
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Extracted purchase totals do not match the reviewed line items. Please review the bill totals before confirming.",
+      });
+    }
+
     // 4. Validate grand total & payments
     const purchaseTotal = Number(grandTotal);
     if (!Number.isFinite(purchaseTotal) || purchaseTotal <= 0) {
@@ -822,6 +882,7 @@ exports.confirmOcrPurchase = async (req, res) => {
       billNumber: billNumber.trim(),
       purchaseDate,
       items: processedItems,
+      additionalCharges: processedAdditionalCharges,
       taxableAmount: Number(taxableAmount) || 0,
       cgst: Number(cgst) || 0,
       sgst: Number(sgst) || 0,

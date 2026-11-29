@@ -1,0 +1,15 @@
+const express = require("express");
+const { protect } = require("../middleware/authMiddleware");
+const { rateLimit } = require("../middleware/whatsappMiddleware");
+const { requireInvoiceDeliveryUser } = require("../middleware/whatsappInvoiceDeliveryMiddleware");
+const c = require("../controllers/whatsappInvoiceDeliveryController");
+const router = express.Router();
+router.use(protect, requireInvoiceDeliveryUser);
+router.get("/invoices/:invoiceId", c.details);
+router.post("/invoices/:invoiceId/send", rateLimit(5), c.send);
+router.put("/invoices/:invoiceId/consent", rateLimit(), c.consent);
+router.get("/invoices/:invoiceId/deliveries/:deliveryId/pdf", c.pdf);
+const webhookRouter = express.Router();
+webhookRouter.get("/", c.verifyWebhook);
+webhookRouter.post("/", express.raw({ type: "application/json", limit: "256kb" }), c.webhook);
+module.exports = { router, webhookRouter };

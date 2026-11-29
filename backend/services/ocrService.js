@@ -13,6 +13,90 @@ function cleanLines(text) {
     .filter((line) => line.length > 0);
 }
 
+function toMoney(value) {
+  if (value === undefined || value === null || value === "") return 0;
+  const cleaned = String(value).replace(/[^\d.-]/g, "");
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : 0;
+}
+
+function normalizeChargeText(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isAdditionalChargeName(name) {
+  const normalized = normalizeChargeText(name);
+  if (!normalized) return false;
+
+  const chargePatterns = [
+    /\bfr(?:ei|ie|e)?ght\b/,
+    /\btransport(?:ation)?\b/,
+    /\bcarriage\b/,
+    /\bloading\b/,
+    /\bunloading\b/,
+    /\bpacking\b/,
+    /\bdelivery\b/,
+    /\bshipping\b/,
+    /\bhandling\b/,
+    /\bcourier\b/,
+    /\blogistics?\b/,
+    /\bhamali\b/,
+  ];
+
+  return chargePatterns.some((pattern) => pattern.test(normalized));
+}
+
+function makeValidationStatus(normalized) {
+  const itemsSubtotal = toMoney(
+    normalized.items.reduce((sum, item) => sum + toMoney(item.amount), 0)
+  );
+  const chargesSubtotal = toMoney(
+    normalized.additionalCharges.reduce(
+      (sum, charge) => sum + toMoney(charge.amount),
+      0
+    )
+  );
+  const taxableTotal = toMoney(itemsSubtotal + chargesSubtotal);
+  const calculatedTax = toMoney(
+    [...normalized.items, ...normalized.additionalCharges].reduce(
+      (sum, line) => sum + (toMoney(line.amount) * toMoney(line.gstRate)) / 100,
+      0
+    )
+  );
+  const extractedTax = toMoney(
+    normalized.cgst + normalized.sgst + normalized.igst
+  );
+  const extractedTaxable = toMoney(normalized.subtotal);
+  const calculatedTotal = toMoney(
+    taxableTotal + extractedTax + toMoney(normalized.roundOff)
+  );
+  const totalDifference = toMoney(calculatedTotal - toMoney(normalized.total));
+
+  return {
+    itemsSubtotal,
+    chargesSubtotal,
+    taxableTotal,
+    calculatedTax,
+    extractedTax,
+    calculatedTotal,
+    totalDifference,
+    matches: {
+      taxable:
+        extractedTaxable === 0 ||
+        Math.abs(taxableTotal - extractedTaxable) <= 0.05,
+      tax:
+        extractedTax === 0 || Math.abs(calculatedTax - extractedTax) <= 0.05,
+      total:
+        normalized.total === 0 ||
+        Math.abs(totalDifference) <= 0.05,
+    },
+  };
+}
+
 /**
  * Normalize Date into YYYY-MM-DD if possible
  */
@@ -139,11 +223,14 @@ function parseInvoiceText(rawText) {
     invoiceNumber: "",
     invoiceDate: "",
     items: [],
+    additionalCharges: [],
     subtotal: 0,
     cgst: 0,
     sgst: 0,
     igst: 0,
+    roundOff: 0,
     total: 0,
+    validation: null,
   };
 
   const gstRegex = /\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}[Zz][0-9A-Z]{1}\b/;
@@ -244,8 +331,11 @@ function parseInvoiceText(rawText) {
       break;
     }
 
-    if (!normalized.supplier.name && line.length >= 3 && line.length <= 60) {
-      normalized.supplier.name = line.replace(/[^\w\s&.,()-]/g, "").trim();
+    if (!normalized.supplier.name && line.length >= 3 && line.length <= 80) {
+      normalized.supplier.name = line
+        .replace(/\binvoice\s*no\.?\s*dated\b.*$/i, "")
+        .replace(/[^\w\s&.,()-]/g, "")
+        .trim();
       break;
     }
   }
@@ -284,7 +374,7 @@ function parseInvoiceText(rawText) {
     const lower = line.toLowerCase();
 
     if (
-      lower.startsWith("invoice no") ||
+      lower.includes("invoice no") ||
       lower.startsWith("inv no") ||
       lower.startsWith("bill no") ||
       lower === "invoice no." ||
@@ -298,6 +388,17 @@ function parseInvoiceText(rawText) {
       }
       if (i + 1 < lines.length) {
         const nextLine = lines[i + 1].trim();
+        const nextInvoiceMatch = nextLine.match(/\b([A-Za-z0-9]+\/[A-Za-z0-9]+-[A-Za-z0-9]+)\b/);
+        if (nextInvoiceMatch) {
+          normalized.invoiceNumber = nextInvoiceMatch[1];
+          const nextDateMatch =
+            nextLine.match(/\b(\d{1,2}[\s\-\/](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s\-\/]\d{2,4})\b/i) ||
+            nextLine.match(dateRegex);
+          if (nextDateMatch && !normalized.invoiceDate) {
+            normalized.invoiceDate = normalizeDate(nextDateMatch[1]);
+          }
+          break;
+        }
         if (
           nextLine &&
           !nextLine.toLowerCase().startsWith("dated") &&
@@ -313,7 +414,7 @@ function parseInvoiceText(rawText) {
 
   if (!normalized.invoiceNumber) {
     for (const line of lines) {
-      const match = line.match(/(?:inv(?:oice)?|bill)[\s.:#№-]*([A-Za-z0-9\-_/]{3,20})/i);
+      const match = line.match(/(?:invoice|inv|bill)\s*(?:no\.?|#|number)?[\s.:#№-]+([A-Za-z0-9][A-Za-z0-9\-_/]{2,20})/i);
       if (match && match[1] && !["date", "dated", "original", "tax"].includes(match[1].toLowerCase())) {
         normalized.invoiceNumber = match[1];
         break;
@@ -424,6 +525,18 @@ function parseInvoiceText(rawText) {
         if (!isNaN(lastNum) && lastNum > 0) normalized.subtotal = lastNum;
       }
     }
+
+    if (lower.includes("round")) {
+      const roundMatch = line.match(/\(?-?\)?\s*\d+(?:,\d+)*(?:\.\d{1,2})/g);
+      if (roundMatch) {
+        const lastRaw = roundMatch[roundMatch.length - 1];
+        const isNegative =
+          /-\s*\)?\d|\(-\)|\(-/.test(line) ||
+          /less\s*:/i.test(line);
+        const amount = toMoney(lastRaw);
+        normalized.roundOff = isNegative ? -Math.abs(amount) : amount;
+      }
+    }
   }
 
   // 8. Line Items Extraction
@@ -478,6 +591,68 @@ function parseInvoiceText(rawText) {
 
   // Attempt standard column-based row parsing first
   let pendingDescLines = [];
+  const appendContinuation = (text) => {
+    const startsNewRow = /^\d+[\.\s\-]+/.test(text.trim());
+    const cleanText = text.replace(/^\d+[\.\s\-]+/, "").trim();
+    if (!cleanText || cleanText.toLowerCase().includes("hsn/sac")) return;
+
+    if (pendingDescLines.length > 0 || startsNewRow) {
+      pendingDescLines.push(cleanText);
+      return;
+    }
+
+    const lastCharge =
+      normalized.additionalCharges[normalized.additionalCharges.length - 1];
+    const lastItem = normalized.items[normalized.items.length - 1];
+    const lastLine =
+      lastCharge && (!lastItem || lastCharge.sourceIndex > lastItem.sourceIndex)
+        ? lastCharge
+        : lastItem;
+
+    if (lastLine && !/^\d+\s/.test(cleanText)) {
+      lastLine.name = `${lastLine.name} ${cleanText}`.replace(/\s+/g, " ").trim();
+      return;
+    }
+
+    if (cleanText.length > 2) {
+      pendingDescLines.push(cleanText);
+    }
+  };
+
+  const pushParsedLine = (lineData, sourceIndex) => {
+    const existingName = pendingDescLines.join(" ").replace(/\s+/g, " ").trim();
+    const name = `${existingName} ${lineData.name || ""}`
+      .replace(/\s+/g, " ")
+      .trim() || "Invoice Item";
+    const amount = toMoney(lineData.amount);
+    const gstRate = toMoney(lineData.gstRate);
+
+    if (isAdditionalChargeName(name)) {
+      normalized.additionalCharges.push({
+        name,
+        hsnCode: lineData.hsnCode || "",
+        gstRate,
+        amount,
+        sourceIndex,
+      });
+    } else {
+      const quantity = toMoney(lineData.quantity) || 1;
+      const rate = toMoney(lineData.rate) || (amount > 0 ? amount / quantity : 0);
+
+      normalized.items.push({
+        name,
+        hsnCode: lineData.hsnCode || "",
+        quantity,
+        rate: toMoney(rate),
+        gstRate,
+        amount: amount || toMoney(quantity * rate),
+        sourceIndex,
+      });
+    }
+
+    pendingDescLines = [];
+  };
+
   for (let i = 0; i < itemSectionLines.length; i++) {
     const line = itemSectionLines[i];
     const lower = line.toLowerCase();
@@ -491,72 +666,162 @@ function parseInvoiceText(rawText) {
       continue;
     }
 
-    // Single-line structured table row (e.g. "1 HDMI Cable 2 Meter 8544 10 150.00 18% 1500.00")
-    const singleLineMatch = line.match(
-      /^(?:(\d+)\s+)?(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*(?:%\s*|\s+(\d+(?:\.\d+)?)\s*%\s*)?\s+(\d+(?:\.\d+)?)$/
-    );
-
-    if (singleLineMatch) {
-      const name = singleLineMatch[2].trim();
-      const hsn = singleLineMatch[3];
-      const qty = parseFloat(singleLineMatch[4]) || 1;
-      const rate = parseFloat(singleLineMatch[5]) || 0;
-      const gst = singleLineMatch[6] ? parseFloat(singleLineMatch[6]) : 18;
-      const amount = parseFloat(singleLineMatch[7]) || qty * rate;
-
-      normalized.items.push({
-        name,
-        hsnCode: hsn,
-        quantity: qty,
-        rate,
-        gstRate: gst,
-        amount,
-      });
-      pendingDescLines = [];
+    if (/^\d+(?:,\d+)*(?:\.\d{1,2})?$/.test(line.trim())) {
       continue;
     }
 
-    // Multi-line invoice (Tally / complex column layouts)
     const hsnMatch = line.match(/\b(\d{4,8})\b/);
-    const decimalNums = (line.match(/\b\d+(?:\.\d{1,2})\b/g) || []).map((n) => parseFloat(n));
+    const decimalNums = (
+      line.match(/\b\d+(?:,\d+)*(?:\.\d{1,2})\b/g) || []
+    ).map(toMoney);
 
     if (decimalNums.length === 0 && !hsnMatch) {
-      const cleanDesc = line.replace(/^\d+[\.\s\-]+/, "").trim();
-      if (cleanDesc.length > 2 && !cleanDesc.toLowerCase().includes("hsn/sac")) {
-        pendingDescLines.push(cleanDesc);
-      }
-    } else {
-      let hsn = hsnMatch ? hsnMatch[1] : "";
-      let rate = decimalNums[0] || 0;
-      let amount = decimalNums[decimalNums.length - 1] || rate;
-
-      const qtyMatch = line.match(/\b(\d+)\s*(?:packet|pcs|nos|units|kg|box|bag|mtr)?\b/i);
-      const qty = qtyMatch ? parseInt(qtyMatch[1], 10) : 1;
-
-      const textOnly = line
-        .replace(/\b\d+(?:\.\d{1,2})?\b/g, "")
-        .replace(/\b\d{4,8}\b/g, "")
-        .replace(/[%,\t]/g, " ")
-        .replace(/\b(packet|pcs|nos|units|kg|box|bag|mtr)\b/gi, "")
-        .trim();
-
-      if (textOnly.length > 2 && !textOnly.toLowerCase().includes("hsn/sac")) {
-        pendingDescLines.push(textOnly);
-      }
-
-      const itemName = pendingDescLines.join(" ").replace(/\s+/g, " ").trim() || "Invoice Item";
-
-      normalized.items.push({
-        name: itemName,
-        hsnCode: hsn,
-        quantity: qty > 0 ? qty : 1,
-        rate: rate > 0 ? rate : amount,
-        gstRate: 18,
-        amount: amount > 0 ? amount : rate,
-      });
-
-      pendingDescLines = [];
+      appendContinuation(line);
+      continue;
     }
+
+    // Some embedded PDF tables are extracted right-to-left:
+    // "1 Item name 1,953.00 Set 651.00 3 Set 18 % 83011000"
+    // "1,953.00 Set 651.00 3 Set 18 % 83011000"
+    const amountFirstProductMatch = line.match(
+      /^(?:(\d+)\s+)?(.*?)\s*(\d+(?:,\d+)*(?:\.\d{1,2})?)\s+[A-Za-z]+\s+(\d+(?:,\d+)*(?:\.\d{1,2})?)\s+(\d+(?:\.\d+)?)\s+[A-Za-z]+\s+(\d+(?:\.\d+)?)\s*%?\s+(\d{4,8})$/
+    );
+
+    if (amountFirstProductMatch) {
+      pushParsedLine(
+        {
+          name: amountFirstProductMatch[2].trim(),
+          amount: amountFirstProductMatch[3],
+          rate: amountFirstProductMatch[4],
+          quantity: amountFirstProductMatch[5],
+          gstRate: amountFirstProductMatch[6],
+          hsnCode: amountFirstProductMatch[7],
+        },
+        i
+      );
+      continue;
+    }
+
+    // Amount-first charge row:
+    // "60.00 18 % 9965"
+    const amountFirstChargeMatch = line.match(
+      /^(?:(\d+)\s+)?(.*?)\s*(\d+(?:,\d+)*(?:\.\d{1,2})?)\s+(\d+(?:\.\d+)?)\s*%?\s+(\d{4,8})$/
+    );
+
+    if (
+      amountFirstChargeMatch &&
+      isAdditionalChargeName(
+        `${pendingDescLines.join(" ")} ${amountFirstChargeMatch[2]}`
+      )
+    ) {
+      pushParsedLine(
+        {
+          name: amountFirstChargeMatch[2].trim(),
+          amount: amountFirstChargeMatch[3],
+          gstRate: amountFirstChargeMatch[4],
+          hsnCode: amountFirstChargeMatch[5],
+        },
+        i
+      );
+      continue;
+    }
+
+    // Standard tabular row:
+    // "1 HDMI Cable 2 Meter 8544 10 150.00 18% 1500.00"
+    const standardMatch = line.match(
+      /^(?:(\d+)\s+)?(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s+(\d+(?:,\d+)*(?:\.\d{1,2})?)\s+(\d+(?:\.\d+)?)%?\s+(\d+(?:,\d+)*(?:\.\d{1,2})?)$/
+    );
+
+    if (standardMatch) {
+      pushParsedLine(
+        {
+          name: standardMatch[2].trim(),
+          hsnCode: standardMatch[3],
+          quantity: standardMatch[4],
+          rate: standardMatch[5],
+          gstRate: standardMatch[6],
+          amount: standardMatch[7],
+        },
+        i
+      );
+      continue;
+    }
+
+    // Common GST invoice row:
+    // "1 Product Name 83011000 18 % 3 Set 651.00 Set 1,953.00"
+    // "4 Freight Charges 9965 18 % 60.00"
+    const structuredMatch = line.match(
+      /^(?:(\d+)\s+)?(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s*%?\s*(?:(\d+(?:\.\d+)?)\s+[A-Za-z]+(?:\s+(\d+(?:,\d+)*(?:\.\d{1,2})?)(?:\s+[A-Za-z]+)?)?\s+)?(\d+(?:,\d+)*(?:\.\d{1,2})?)$/
+    );
+
+    if (structuredMatch) {
+      pushParsedLine(
+        {
+          name: structuredMatch[2].trim(),
+          hsnCode: structuredMatch[3],
+          gstRate: structuredMatch[4],
+          quantity: structuredMatch[5] || 0,
+          rate: structuredMatch[6] || 0,
+          amount: structuredMatch[7],
+        },
+        i
+      );
+      continue;
+    }
+
+    const amount = decimalNums[decimalNums.length - 1] || 0;
+    const hsn = hsnMatch ? hsnMatch[1] : "";
+    const textOnly = line
+      .replace(/\b\d+(?:,\d+)*(?:\.\d{1,2})?\b/g, "")
+      .replace(/\b\d{4,8}\b/g, "")
+      .replace(/[%,\t]/g, " ")
+      .replace(/\b(packet|pcs|nos|units|kg|box|bag|mtr|set|per)\b/gi, "")
+      .trim();
+
+    const candidates = decimalNums.filter((num) => num !== amount);
+    let quantity = 1;
+    let rate = candidates[candidates.length - 1] || amount;
+
+    for (let qIndex = 0; qIndex < candidates.length; qIndex++) {
+      for (let rIndex = 0; rIndex < candidates.length; rIndex++) {
+        if (qIndex === rIndex) continue;
+        const q = candidates[qIndex];
+        const r = candidates[rIndex];
+        if (q > 0 && r > 0 && Math.abs(q * r - amount) <= 0.05) {
+          quantity = q;
+          rate = r;
+          break;
+        }
+      }
+    }
+
+    pushParsedLine(
+      {
+        name: textOnly,
+        hsnCode: hsn,
+        quantity,
+        rate,
+        gstRate: decimalNums.includes(28)
+          ? 28
+          : decimalNums.includes(18)
+          ? 18
+          : decimalNums.includes(12)
+          ? 12
+          : decimalNums.includes(5)
+          ? 5
+          : 18,
+        amount,
+      },
+      i
+    );
+  }
+
+  for (const item of normalized.items) {
+    delete item.sourceIndex;
+  }
+  for (const charge of normalized.additionalCharges) {
+    delete charge.sourceIndex;
+    charge.type = "charge";
   }
 
   // Fallback: If no items found from multi-line check, try simple regex on lines
@@ -579,9 +844,17 @@ function parseInvoiceText(rawText) {
   }
 
   // Reconcile totals if missing
-  if (normalized.subtotal === 0 && normalized.items.length > 0) {
+  if (
+    normalized.subtotal === 0 &&
+    (normalized.items.length > 0 || normalized.additionalCharges.length > 0)
+  ) {
     normalized.subtotal = Math.round(
-      normalized.items.reduce((sum, it) => sum + (it.amount || 0), 0) * 100
+      (normalized.items.reduce((sum, it) => sum + (it.amount || 0), 0) +
+        normalized.additionalCharges.reduce(
+          (sum, charge) => sum + (charge.amount || 0),
+          0
+        )) *
+        100
     ) / 100;
   }
 
@@ -594,6 +867,8 @@ function parseInvoiceText(rawText) {
         100
     ) / 100;
   }
+
+  normalized.validation = makeValidationStatus(normalized);
 
   return normalized;
 }
@@ -629,4 +904,5 @@ module.exports = {
   parseInvoiceText,
   processInvoice,
   normalizeDate,
+  isAdditionalChargeName,
 };

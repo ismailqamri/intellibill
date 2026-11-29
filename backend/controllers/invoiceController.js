@@ -448,6 +448,7 @@ exports.createInvoice = async (req, res) => {
     // ------------------------------------------------
 
     const invoice = await Invoice.create({
+      user: req.user.id,
       invoiceNumber,
 
       customer: customer?._id,
@@ -536,8 +537,19 @@ exports.createInvoice = async (req, res) => {
     // Response
     // ------------------------------------------------
 
+    // Delivery failure must never turn a successfully saved invoice into a failed sale.
+    let invoiceDelivery;
+    try {
+      await require("../middleware/whatsappInvoiceDeliveryMiddleware").initializeInvoiceDelivery();
+      const result = await require("../services/whatsappInvoiceDeliveryService").enqueue(req.user.id, invoice._id, "automatic");
+      invoiceDelivery = { queued: result.queued, code: result.code, deliveryId: result.delivery?._id };
+    } catch {
+      invoiceDelivery = { queued: false, code: "DELIVERY_QUEUE_UNAVAILABLE" };
+    }
+
     res.status(201).json({
       success: true,
+      invoiceDelivery,
 
       calculatedGrandTotal,
 

@@ -15,8 +15,8 @@ import {
   Building2,
   Calendar,
   Sparkles,
-  HelpCircle,
   ExternalLink,
+  Truck,
 } from "lucide-react";
 
 const API_URL =
@@ -75,6 +75,56 @@ export type ReviewItem = {
   matchedProduct?: Product | null;
 };
 
+type ReviewCharge = {
+  id: string;
+  name: string;
+  hsnCode: string;
+  gstRate: number;
+  amount: number;
+  needsReview: boolean;
+};
+
+type ExtractedTotals = {
+  taxableAmount: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  totalTax: number;
+  roundOff: number;
+  grandTotal: number;
+};
+
+type OcrProductMatch = {
+  status?: "EXISTING" | "NEW";
+  matchedProduct?: Product | null;
+  name?: string;
+  hsnCode?: string;
+  quantity?: number;
+  rate?: number;
+  gstRate?: number;
+  amount?: number;
+};
+
+type OcrAdditionalCharge = {
+  name?: string;
+  hsnCode?: string;
+  gstRate?: number;
+  amount?: number;
+};
+
+type SupplierPayload =
+  | {
+      _id: string;
+      isNew: false;
+    }
+  | {
+      isNew: true;
+      name: string;
+      phone: string;
+      gstin: string;
+      address: string;
+    };
+
 interface OcrPurchaseModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -114,9 +164,6 @@ export default function OcrPurchaseModal({
   } | null>(null);
 
   // Review states - Supplier
-  const [supplierStatus, setSupplierStatus] = useState<"EXISTING" | "NEW">(
-    "NEW"
-  );
   const [supplierMatchMethod, setSupplierMatchMethod] = useState("");
   const [supplierChoice, setSupplierChoice] = useState<
     "use_matched" | "choose_existing" | "create_new"
@@ -135,6 +182,11 @@ export default function OcrPurchaseModal({
 
   // Review states - Items
   const [items, setItems] = useState<ReviewItem[]>([]);
+  const [additionalCharges, setAdditionalCharges] = useState<ReviewCharge[]>(
+    []
+  );
+  const [extractedTotals, setExtractedTotals] =
+    useState<ExtractedTotals | null>(null);
 
   // Review states - Payment & RoundOff
   const [roundOff, setRoundOff] = useState("0");
@@ -162,7 +214,6 @@ export default function OcrPurchaseModal({
     setScanError("");
     setUploadedFileInfo(null);
 
-    setSupplierStatus("NEW");
     setSupplierMatchMethod("");
     setSupplierChoice("create_new");
     setSelectedSupplierId("");
@@ -176,6 +227,8 @@ export default function OcrPurchaseModal({
     setDueDate("");
     setNotes("");
     setItems([]);
+    setAdditionalCharges([]);
+    setExtractedTotals(null);
     setRoundOff("0");
     setPaidAmount("");
     setPaymentMethod("cash");
@@ -186,8 +239,10 @@ export default function OcrPurchaseModal({
 
   useEffect(() => {
     if (!isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       resetAll();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   // Handle file selection
@@ -288,7 +343,6 @@ export default function OcrPurchaseModal({
       const supMatch = data.supplierMatch;
 
       if (supMatch && supMatch.status === "EXISTING" && supMatch.matchedSupplier) {
-        setSupplierStatus("EXISTING");
         setSupplierMatchMethod(supMatch.matchMethod || "Auto Matched");
         setSupplierChoice("use_matched");
         setSelectedSupplierId(supMatch.matchedSupplier._id);
@@ -303,7 +357,6 @@ export default function OcrPurchaseModal({
           supMatch.matchedSupplier.address || extSupplier.address || ""
         );
       } else {
-        setSupplierStatus("NEW");
         setSupplierMatchMethod("");
         setSupplierChoice("create_new");
         setSelectedSupplierId("");
@@ -320,6 +373,22 @@ export default function OcrPurchaseModal({
       );
       setDueDate("");
       setNotes("");
+      const extracted = data.extracted || {};
+      const extractedCgst = Number(extracted.cgst || 0);
+      const extractedSgst = Number(extracted.sgst || 0);
+      const extractedIgst = Number(extracted.igst || 0);
+      const extractedRoundOff = Number(extracted.roundOff || 0);
+
+      setExtractedTotals({
+        taxableAmount: Number(extracted.subtotal || 0),
+        cgst: extractedCgst,
+        sgst: extractedSgst,
+        igst: extractedIgst,
+        totalTax: extractedCgst + extractedSgst + extractedIgst,
+        roundOff: extractedRoundOff,
+        grandTotal: Number(extracted.total || 0),
+      });
+      setRoundOff(String(extractedRoundOff || 0));
 
       // Populate Items
       const rawItems = Array.isArray(data.matchedItems)
@@ -329,13 +398,16 @@ export default function OcrPurchaseModal({
         : [];
 
       const reviewItems: ReviewItem[] = rawItems.map(
-        (item: any, idx: number) => {
+        (item: OcrProductMatch, idx: number) => {
           const isMatched = item.status === "EXISTING" && item.matchedProduct;
           const matchedProd = isMatched ? item.matchedProduct : null;
           const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
           const rate = Number(item.rate) >= 0 ? Number(item.rate) : 0;
+          const calculatedLineAmount = Math.round(qty * rate * 100) / 100;
           const lineTaxable =
-            Number(item.amount) > 0 ? Number(item.amount) : qty * rate;
+            calculatedLineAmount > 0
+              ? calculatedLineAmount
+              : Number(item.amount) || 0;
 
           const isUncertain =
             !item.name ||
@@ -386,10 +458,30 @@ export default function OcrPurchaseModal({
       }
 
       setItems(reviewItems);
+
+      const rawCharges = Array.isArray(data.extracted?.additionalCharges)
+        ? data.extracted.additionalCharges
+        : [];
+      setAdditionalCharges(
+        rawCharges.map((charge: OcrAdditionalCharge, idx: number) => ({
+          id: `charge-${Date.now()}-${idx}`,
+          name: charge.name || `Additional Charge ${idx + 1}`,
+          hsnCode: charge.hsnCode || "",
+          gstRate: [0, 5, 12, 18, 28].includes(Number(charge.gstRate))
+            ? Number(charge.gstRate)
+            : 18,
+          amount: Number(charge.amount) || 0,
+          needsReview: !charge.name || Number(charge.amount) <= 0,
+        }))
+      );
       setStep("review");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setScanError(err.message || "Failed to process bill. Please try again.");
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : "Failed to process bill. Please try again."
+      );
     } finally {
       setScanning(false);
       setScanProgress("");
@@ -397,7 +489,7 @@ export default function OcrPurchaseModal({
   };
 
   // Calculations
-  const taxableAmount = useMemo(() => {
+  const itemsSubtotal = useMemo(() => {
     return (
       Math.round(
         items.reduce((sum, item) => sum + Number(item.amount || 0), 0) * 100
@@ -405,14 +497,35 @@ export default function OcrPurchaseModal({
     );
   }, [items]);
 
+  const chargesSubtotal = useMemo(() => {
+    return (
+      Math.round(
+        additionalCharges.reduce(
+          (sum, charge) => sum + Number(charge.amount || 0),
+          0
+        ) * 100
+      ) / 100
+    );
+  }, [additionalCharges]);
+
+  const taxableAmount = useMemo(() => {
+    return Math.round((itemsSubtotal + chargesSubtotal) * 100) / 100;
+  }, [itemsSubtotal, chargesSubtotal]);
+
   const totalTax = useMemo(() => {
-    const tax = items.reduce((sum, item) => {
+    const itemTax = items.reduce((sum, item) => {
       const amt = Number(item.amount || 0);
       const rate = Number(item.gstRate || 0);
       return sum + (amt * rate) / 100;
     }, 0);
+    const chargeTax = additionalCharges.reduce((sum, charge) => {
+      const amt = Number(charge.amount || 0);
+      const rate = Number(charge.gstRate || 0);
+      return sum + (amt * rate) / 100;
+    }, 0);
+    const tax = itemTax + chargeTax;
     return Math.round(tax * 100) / 100;
-  }, [items]);
+  }, [items, additionalCharges]);
 
   const cgst = Math.round((totalTax / 2) * 100) / 100;
   const sgst = Math.round((totalTax - cgst) * 100) / 100;
@@ -422,6 +535,48 @@ export default function OcrPurchaseModal({
     0,
     Math.round((taxableAmount + totalTax + numRoundOff) * 100) / 100
   );
+
+  const totalValidationWarnings = useMemo(() => {
+    if (!extractedTotals) return [];
+
+    const warnings: string[] = [];
+    const differs = (a: number, b: number) => Math.abs(a - b) > 0.05;
+
+    if (
+      extractedTotals.taxableAmount > 0 &&
+      differs(taxableAmount, extractedTotals.taxableAmount)
+    ) {
+      warnings.push(
+        `Taxable value differs from OCR total by ₹${Math.abs(
+          taxableAmount - extractedTotals.taxableAmount
+        ).toFixed(2)}.`
+      );
+    }
+
+    if (
+      extractedTotals.totalTax > 0 &&
+      differs(totalTax, extractedTotals.totalTax)
+    ) {
+      warnings.push(
+        `GST total differs from OCR tax by ₹${Math.abs(
+          totalTax - extractedTotals.totalTax
+        ).toFixed(2)}.`
+      );
+    }
+
+    if (
+      extractedTotals.grandTotal > 0 &&
+      differs(grandTotal, extractedTotals.grandTotal)
+    ) {
+      warnings.push(
+        `Grand total differs from OCR invoice total by ₹${Math.abs(
+          grandTotal - extractedTotals.grandTotal
+        ).toFixed(2)}.`
+      );
+    }
+
+    return warnings;
+  }, [extractedTotals, taxableAmount, totalTax, grandTotal]);
 
   // Update item field
   const updateItem = (id: string, updates: Partial<ReviewItem>) => {
@@ -477,6 +632,38 @@ export default function OcrPurchaseModal({
     setItems((current) => current.filter((item) => item.id !== id));
   };
 
+  const updateCharge = (id: string, updates: Partial<ReviewCharge>) => {
+    setAdditionalCharges((current) =>
+      current.map((charge) => {
+        if (charge.id !== id) return charge;
+        const updated = { ...charge, ...updates };
+        updated.needsReview =
+          !updated.name.trim() || Number(updated.amount || 0) <= 0;
+        return updated;
+      })
+    );
+  };
+
+  const removeCharge = (id: string) => {
+    setAdditionalCharges((current) =>
+      current.filter((charge) => charge.id !== id)
+    );
+  };
+
+  const addNewCharge = () => {
+    setAdditionalCharges((current) => [
+      ...current,
+      {
+        id: `charge-${Date.now()}-${current.length}`,
+        name: "",
+        hsnCode: "",
+        gstRate: 18,
+        amount: 0,
+        needsReview: true,
+      },
+    ]);
+  };
+
   // Confirm Purchase
   const handleConfirmPurchase = async () => {
     try {
@@ -498,7 +685,7 @@ export default function OcrPurchaseModal({
       }
 
       // Supplier validation
-      let supplierPayload: any = null;
+      let supplierPayload: SupplierPayload | null = null;
 
       if (supplierChoice === "choose_existing") {
         if (!selectedSupplierId) {
@@ -538,6 +725,23 @@ export default function OcrPurchaseModal({
         }
       }
 
+      for (const charge of additionalCharges) {
+        if (!charge.name.trim()) {
+          throw new Error("Every additional charge must have a name.");
+        }
+        if (Number(charge.amount) <= 0) {
+          throw new Error(
+            `Amount for "${charge.name}" must be greater than zero.`
+          );
+        }
+      }
+
+      if (totalValidationWarnings.length > 0) {
+        throw new Error(
+          "The reviewed totals do not match the extracted invoice totals. Please correct the line items, charges, or round off before confirming."
+        );
+      }
+
       const numPaid = Number(paidAmount) || 0;
       if (numPaid > grandTotal) {
         throw new Error("Paid amount cannot exceed the grand total.");
@@ -573,6 +777,13 @@ export default function OcrPurchaseModal({
           amount: Number(item.amount),
           hsnCode: item.hsnCode.trim(),
         })),
+        additionalCharges: additionalCharges.map((charge) => ({
+          name: charge.name.trim(),
+          hsnCode: charge.hsnCode.trim(),
+          gstRate: Number(charge.gstRate),
+          amount: Number(charge.amount),
+          type: "charge",
+        })),
         taxableAmount,
         cgst,
         sgst,
@@ -606,9 +817,11 @@ export default function OcrPurchaseModal({
         `Purchase ${billNumber.trim()} successfully confirmed and inventory stock updated!`
       );
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setConfirmError(err.message || "An unexpected error occurred.");
+      setConfirmError(
+        err instanceof Error ? err.message : "An unexpected error occurred."
+      );
     } finally {
       setConfirming(false);
     }
@@ -682,6 +895,7 @@ export default function OcrPurchaseModal({
 
                 {filePreview ? (
                   <div className="ocr-preview-wrap">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={filePreview}
                       alt="Bill preview"
@@ -1169,6 +1383,127 @@ export default function OcrPurchaseModal({
                 </div>
               </div>
 
+              {/* ADDITIONAL CHARGES TABLE CARD */}
+              <div className="ocr-card">
+                <div className="ocr-card-header">
+                  <div className="ocr-card-title">
+                    <Truck size={16} />
+                    Additional Charges ({additionalCharges.length})
+                  </div>
+                  <button
+                    type="button"
+                    className="purchases-view-btn"
+                    onClick={addNewCharge}
+                  >
+                    <Plus size={14} /> Add Charge
+                  </button>
+                </div>
+
+                {additionalCharges.length === 0 ? (
+                  <div className="purchases-items-empty">
+                    No freight, delivery, packing, or handling charges detected.
+                  </div>
+                ) : (
+                  <div className="ocr-table-wrap">
+                    <table className="ocr-items-table">
+                      <thead>
+                        <tr>
+                          <th style={{ minWidth: 260 }}>Charge Name</th>
+                          <th style={{ width: 120 }}>HSN / SAC</th>
+                          <th style={{ width: 100 }}>GST %</th>
+                          <th style={{ width: 130 }}>Amount (₹)</th>
+                          <th style={{ width: 40 }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {additionalCharges.map((charge) => (
+                          <tr key={charge.id}>
+                            <td>
+                              <div className="ocr-item-name-cell">
+                                <input
+                                  type="text"
+                                  value={charge.name}
+                                  onChange={(e) =>
+                                    updateCharge(charge.id, {
+                                      name: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Freight / delivery / packing charge"
+                                  className="ocr-table-input"
+                                />
+                                {charge.needsReview && (
+                                  <span className="ocr-needs-review-badge">
+                                    Needs review
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            <td>
+                              <input
+                                type="text"
+                                value={charge.hsnCode}
+                                onChange={(e) =>
+                                  updateCharge(charge.id, {
+                                    hsnCode: e.target.value,
+                                  })
+                                }
+                                placeholder="HSN"
+                                className="ocr-table-input"
+                              />
+                            </td>
+
+                            <td>
+                              <select
+                                value={charge.gstRate}
+                                onChange={(e) =>
+                                  updateCharge(charge.id, {
+                                    gstRate: Number(e.target.value),
+                                  })
+                                }
+                                className="ocr-table-select"
+                              >
+                                <option value={0}>0%</option>
+                                <option value={5}>5%</option>
+                                <option value={12}>12%</option>
+                                <option value={18}>18%</option>
+                                <option value={28}>28%</option>
+                              </select>
+                            </td>
+
+                            <td>
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={charge.amount}
+                                onChange={(e) =>
+                                  updateCharge(charge.id, {
+                                    amount: Number(e.target.value),
+                                  })
+                                }
+                                className="ocr-table-input"
+                              />
+                            </td>
+
+                            <td>
+                              <button
+                                type="button"
+                                className="ocr-remove-row-btn"
+                                onClick={() => removeCharge(charge.id)}
+                                title="Remove charge"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
               {/* SUMMARY & PAYMENT CARD */}
               <div className="ocr-card ocr-summary-card">
                 <div className="ocr-summary-grid">
@@ -1195,8 +1530,10 @@ export default function OcrPurchaseModal({
                           <span>Payment Method</span>
                           <select
                             value={paymentMethod}
-                            onChange={(e: any) =>
-                              setPaymentMethod(e.target.value)
+                            onChange={(e) =>
+                              setPaymentMethod(
+                                e.target.value as "cash" | "upi" | "bank" | "card"
+                              )
                             }
                           >
                             <option value="cash">Cash</option>
@@ -1223,6 +1560,16 @@ export default function OcrPurchaseModal({
 
                   {/* Right: Tax Breakdown & Total */}
                   <div className="ocr-totals-column">
+                    <div className="ocr-totals-row">
+                      <span>Product Subtotal:</span>
+                      <strong>₹{itemsSubtotal.toFixed(2)}</strong>
+                    </div>
+
+                    <div className="ocr-totals-row">
+                      <span>Additional Charges:</span>
+                      <strong>₹{chargesSubtotal.toFixed(2)}</strong>
+                    </div>
+
                     <div className="ocr-totals-row">
                       <span>Taxable Subtotal:</span>
                       <strong>₹{taxableAmount.toFixed(2)}</strong>
@@ -1269,6 +1616,23 @@ export default function OcrPurchaseModal({
                         </strong>
                       </div>
                     )}
+
+                    {totalValidationWarnings.length > 0 && (
+                      <div className="purchases-alert purchases-alert-error">
+                        <AlertCircle size={16} />
+                        <span>{totalValidationWarnings.join(" ")}</span>
+                      </div>
+                    )}
+
+                    {totalValidationWarnings.length === 0 &&
+                      (extractedTotals?.grandTotal ?? 0) > 0 && (
+                        <div className="purchases-alert purchases-alert-success">
+                          <CheckCircle2 size={16} />
+                          <span>
+                            Extracted totals match the reviewed purchase lines.
+                          </span>
+                        </div>
+                      )}
                   </div>
                 </div>
               </div>
@@ -1298,7 +1662,7 @@ export default function OcrPurchaseModal({
                     type="button"
                     className="purchases-primary-btn"
                     onClick={handleConfirmPurchase}
-                    disabled={confirming}
+                    disabled={confirming || totalValidationWarnings.length > 0}
                   >
                     {confirming ? (
                       <>

@@ -8,7 +8,8 @@ const {
   getInvoices,
 } = require("../controllers/invoiceController");
 
-router.post("/", createInvoice);
+const { protect } = require("../middleware/authMiddleware");
+router.post("/", protect, createInvoice);
 
 router.get("/", getInvoices);
 router.get("/:id", getInvoiceById);

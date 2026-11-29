@@ -11,6 +11,7 @@ const {
 const {
   parseInvoiceText,
   normalizeDate,
+  isAdditionalChargeName,
 } = require("../services/ocrService");
 
 describe("1. Fuzzy Matching & Normalization Utilities", () => {
@@ -150,6 +151,178 @@ describe("2. OCR Text Extraction & Normalization", () => {
     assert.equal(normalizeDate("05-12-2024"), "2024-12-05");
     assert.equal(normalizeDate("2024-01-20"), "2024-01-20");
     assert.equal(normalizeDate("25 Oct 2023"), "2023-10-25");
+  });
+
+  it("classifies common OCR charge spellings as additional charges", () => {
+    assert.equal(isAdditionalChargeName("Frieght Charges to Transport A/c"), true);
+    assert.equal(isAdditionalChargeName("Packing and handling charges"), true);
+    assert.equal(isAdditionalChargeName("Helix Hinges 5x12"), false);
+  });
+
+  it("maps Tally GST invoice rows by quantity, rate and amount arithmetic", () => {
+    const tallyText = `
+      Tax Invoice
+      ABM TRADING COMPANY (2025-26) Invoice No. Dated
+      D.No.10-1-39/8, Zubaida Commercial Complex, 871/26-27 10-Jun-2026
+      Azizuddin Road, 4th Cross, Near Karnataka Bank
+      Bunder Mangaluru-575001
+      GSTIN/UIN: 29AAFPF0154P1ZJ
+      Contact : 9886414022
+      Buyer
+      Mueez Damudi
+      Sl Description of HSN/SAC GST Quantity Rate per Disc. % Amount
+      No. Goods and Services Rate
+      1 Savio Spy Latch + SH391 83011000 18 % 3 Set 651.00 Set 1,953.00
+      SS Handle
+      2 Helix Baby Latch 4"SS 83024110 18 % 3 Nos 114.00 Nos 342.00
+      3 Helix Hinges 5x12 (in 8302 18 % 9 Nos 88.00 Nos 792.00
+      Welding)
+      4 Frieght Charges to 9965 18 % 60.00
+      Transport A/c
+      3,147.00
+      Output CGST 283.23
+      Output SGST 283.23
+      Less : Round Up (-)0.46
+      Total 3,713.00
+    `;
+
+    const data = parseInvoiceText(tallyText);
+
+    assert.equal(data.invoiceNumber, "871/26-27");
+    assert.equal(data.invoiceDate, "2026-06-10");
+    assert.equal(data.items.length, 3);
+    assert.equal(data.additionalCharges.length, 1);
+
+    assert.deepEqual(
+      data.items.map((item) => ({
+        name: item.name,
+        hsnCode: item.hsnCode,
+        quantity: item.quantity,
+        rate: item.rate,
+        amount: item.amount,
+      })),
+      [
+        {
+          name: "Savio Spy Latch + SH391 SS Handle",
+          hsnCode: "83011000",
+          quantity: 3,
+          rate: 651,
+          amount: 1953,
+        },
+        {
+          name: 'Helix Baby Latch 4"SS',
+          hsnCode: "83024110",
+          quantity: 3,
+          rate: 114,
+          amount: 342,
+        },
+        {
+          name: "Helix Hinges 5x12 (in Welding)",
+          hsnCode: "8302",
+          quantity: 9,
+          rate: 88,
+          amount: 792,
+        },
+      ]
+    );
+
+    assert.equal(data.additionalCharges[0].name, "Frieght Charges to Transport A/c");
+    assert.equal(data.additionalCharges[0].hsnCode, "9965");
+    assert.equal(data.additionalCharges[0].amount, 60);
+    assert.equal(data.validation.itemsSubtotal, 3087);
+    assert.equal(data.validation.chargesSubtotal, 60);
+    assert.equal(data.subtotal, 3147);
+    assert.equal(data.cgst, 283.23);
+    assert.equal(data.sgst, 283.23);
+    assert.equal(data.roundOff, -0.46);
+    assert.equal(data.total, 3713);
+    assert.equal(data.validation.matches.total, true);
+  });
+
+  it("maps amount-first PDF table extraction into the same normalized purchase state", () => {
+    const pdfParseText = `
+      Tax Invoice
+      ABM TRADING COMPANY (2025-26)
+      D.No.10-1-39/8, Zubaida Commercial Complex,
+      Azizuddin Road, 4th Cross, Near Karnataka Bank
+      Bunder Mangaluru-575001
+      GSTIN/UIN: 29AAFPF0154P1ZJ
+      Contact : 9886414022
+      Buyer
+      Mueez Damudi
+      Invoice No.
+      871/26-27
+      Dated
+      10-Jun-2026
+      Sl Description of Amount Disc. % per Rate Quantity GST HSN/SAC
+      No. Goods and Services Rate
+      1 Savio Spy Latch + SH391
+      SS Handle
+      1,953.00 Set 651.00 3 Set 18 % 83011000
+      2 Helix Baby Latch 4"SS 342.00 Nos 114.00 3 Nos 18 % 83024110
+      3 Helix Hinges 5x12 (in
+      Welding)
+      792.00 Nos 88.00 9 Nos 18 % 8302
+      4 Frieght Charges to
+      Transport A/c
+      60.00 18 % 9965
+      3,147.00
+      Output CGST 283.23
+      Output SGST 283.23
+      Less : Round Up (-)0.46
+      Total 3,713.00
+    `;
+
+    const data = parseInvoiceText(pdfParseText);
+
+    assert.equal(data.items.length, 3);
+    assert.equal(data.additionalCharges.length, 1);
+    assert.deepEqual(
+      data.items.map(({ name, hsnCode, quantity, rate, amount }) => ({
+        name,
+        hsnCode,
+        quantity,
+        rate,
+        amount,
+      })),
+      [
+        {
+          name: "Savio Spy Latch + SH391 SS Handle",
+          hsnCode: "83011000",
+          quantity: 3,
+          rate: 651,
+          amount: 1953,
+        },
+        {
+          name: 'Helix Baby Latch 4"SS',
+          hsnCode: "83024110",
+          quantity: 3,
+          rate: 114,
+          amount: 342,
+        },
+        {
+          name: "Helix Hinges 5x12 (in Welding)",
+          hsnCode: "8302",
+          quantity: 9,
+          rate: 88,
+          amount: 792,
+        },
+      ]
+    );
+    assert.equal(data.additionalCharges[0].name, "Frieght Charges to Transport A/c");
+    assert.equal(data.additionalCharges[0].amount, 60);
+    assert.equal(data.validation.itemsSubtotal, 3087);
+    assert.equal(data.validation.chargesSubtotal, 60);
+    assert.equal(data.validation.taxableTotal, 3147);
+    assert.equal(data.cgst, 283.23);
+    assert.equal(data.sgst, 283.23);
+    assert.equal(data.roundOff, -0.46);
+    assert.equal(data.total, 3713);
+    assert.deepEqual(data.validation.matches, {
+      taxable: true,
+      tax: true,
+      total: true,
+    });
   });
 });
 
@@ -370,4 +543,3 @@ describe("5. Purchase Confirmation & Math Validation", () => {
     assert.equal(fullStatus, "PAID");
   });
 });
-

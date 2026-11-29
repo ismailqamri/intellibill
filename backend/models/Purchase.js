@@ -49,6 +49,34 @@ const purchaseItemSchema = new mongoose.Schema({
   },
 });
 
+const purchaseAdditionalChargeSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true,
+  },
+
+  hsnCode: {
+    type: String,
+    default: "",
+  },
+
+  gstRate: {
+    type: Number,
+    default: 0,
+  },
+
+  amount: {
+    type: Number,
+    required: true,
+    min: 0,
+  },
+
+  type: {
+    type: String,
+    default: "charge",
+  },
+});
+
 const purchaseSchema = new mongoose.Schema(
   {
     supplier: {
@@ -74,6 +102,11 @@ const purchaseSchema = new mongoose.Schema(
         (val) => val.length > 0,
         "Purchase must contain at least one item",
       ],
+    },
+
+    additionalCharges: {
+      type: [purchaseAdditionalChargeSchema],
+      default: [],
     },
 
     taxableAmount: {

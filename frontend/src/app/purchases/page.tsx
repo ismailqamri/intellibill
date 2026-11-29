@@ -63,6 +63,13 @@ type Purchase = {
   billNumber: string;
   purchaseDate?: string;
   items: PurchaseItem[];
+  additionalCharges?: {
+    name: string;
+    hsnCode?: string;
+    gstRate?: number;
+    amount: number;
+    type?: string;
+  }[];
   taxableAmount: number;
   cgst: number;
   sgst: number;
@@ -285,6 +292,7 @@ export default function PurchasesPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchData();
   }, [fetchData]);
 
@@ -3269,7 +3277,7 @@ export default function PurchasesPage() {
                     />
 
                     <small className="purchases-field-help">
-                      This is the product's
+                      This is the product&apos;s
                       selling MRP, not the
                       supplier purchase rate.
                     </small>
@@ -3833,6 +3841,84 @@ export default function PurchasesPage() {
                 </div>
 
               </div>
+
+              {viewPurchase.additionalCharges &&
+                viewPurchase.additionalCharges.length > 0 && (
+                  <div className="purchases-view-items">
+
+                    <h3>
+                      Additional Charges
+                    </h3>
+
+                    <div className="purchases-table-wrap">
+
+                      <table className="purchases-items-table">
+
+                        <thead>
+
+                          <tr>
+
+                            <th>
+                              Charge
+                            </th>
+
+                            <th>
+                              HSN / SAC
+                            </th>
+
+                            <th>
+                              GST
+                            </th>
+
+                            <th>
+                              Taxable
+                            </th>
+
+                          </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                          {viewPurchase.additionalCharges.map(
+                            (charge, index) => (
+                              <tr
+                                key={`${charge.name}-${index}`}
+                              >
+
+                                <td>
+                                  <strong>
+                                    {charge.name}
+                                  </strong>
+                                </td>
+
+                                <td>
+                                  {charge.hsnCode || "—"}
+                                </td>
+
+                                <td>
+                                  {Number(charge.gstRate || 0)}
+                                  %
+                                </td>
+
+                                <td>
+                                  {formatCurrency(
+                                    charge.amount
+                                  )}
+                                </td>
+
+                              </tr>
+                            )
+                          )}
+
+                        </tbody>
+
+                      </table>
+
+                    </div>
+
+                  </div>
+                )}
 
               <div className="purchases-view-summary">
 

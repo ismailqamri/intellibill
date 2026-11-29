@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import CustomerCard from "@/components/invoice/CustomerCard";
 import ItemsTable from "@/components/invoice/ItemsTable";
 import NewCustomerDrawer, { NewCustomerForm } from "@/components/invoice/NewCustomerDrawer";
@@ -64,6 +65,7 @@ export default function SalesPage() {
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [creatingProduct, setCreatingProduct] = useState(false);
   const [message, setMessage] = useState("");
+  const [savedInvoiceId, setSavedInvoiceId] = useState("");
   const [error, setError] = useState("");
   const productInputRef = useRef<HTMLInputElement | null>(null);
   const quantityRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -205,6 +207,7 @@ export default function SalesPage() {
       if (!response.ok) throw new Error(data.message || "Failed to save invoice");
       const savedInvoice = data.invoice as PdfInvoice | undefined;
       if (!savedInvoice) throw new Error("Invoice was saved, but the saved invoice data was not returned.");
+      setSavedInvoiceId(data.invoice._id);
       const invoiceNumber = savedInvoice.invoiceNumber;
       dispatch({ type: "mark_saved", invoiceNumber });
 
@@ -284,6 +287,7 @@ export default function SalesPage() {
           </div>
         </header>
         {message && <div className="success-message" role="status">{message}</div>}
+        {savedInvoiceId && <Link href={`/invoices/${savedInvoiceId}`}>View saved invoice and WhatsApp delivery</Link>}
         {error && <div className="error-message" role="alert">{error}</div>}
         <div className="pos-invoice-flow">
           <CustomerCard customers={customers} selectedCustomer={selectedCustomer} customerId={state.customerId} walkInSelected={state.walkInSelected} customerQuery={customerQuery} walkInCustomerName={state.walkInCustomerName} walkInCustomerPhone={state.walkInCustomerPhone} invoiceNumber={state.invoiceNumber} invoiceDate={state.invoiceDate} dueDate={state.dueDate} onCustomerQueryChange={setCustomerQuery} onCustomerSelect={selectCustomer} onCustomerClear={() => { setCustomerQuery(""); dispatch({ type: "set_customer", customerId: "" }); }} onWalkInToggle={() => { setCustomerQuery(""); dispatch({ type: "set_walk_in_mode", selected: !state.walkInSelected }); }} onWalkInCustomerChange={(walkInCustomer) => dispatch({ type: "set_walk_in_customer", ...walkInCustomer })} onDueDateChange={(dueDate) => dispatch({ type: "set_due_date", dueDate })} onNewCustomer={() => setCustomerDrawerOpen(true)} />
