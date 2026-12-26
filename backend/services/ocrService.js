@@ -1,5 +1,5 @@
 const fs = require("fs");
-const path = require("path");
+const { purchaseLineAmounts, purchaseTotals } = require("../../frontend/src/lib/purchaseMath.mjs");
 const Tesseract = require("tesseract.js");
 
 /**
@@ -61,19 +61,15 @@ function makeValidationStatus(normalized) {
     )
   );
   const taxableTotal = toMoney(itemsSubtotal + chargesSubtotal);
-  const calculatedTax = toMoney(
-    [...normalized.items, ...normalized.additionalCharges].reduce(
-      (sum, line) => sum + (toMoney(line.amount) * toMoney(line.gstRate)) / 100,
-      0
-    )
-  );
+  const totals = purchaseTotals(normalized.items,
+    normalized.additionalCharges.map(charge => ({ ...charge, taxTreatment: "taxable" })),
+    normalized.igst ? "inter" : "intra", normalized.roundOff);
+  const calculatedTax = totals.totalTax;
   const extractedTax = toMoney(
     normalized.cgst + normalized.sgst + normalized.igst
   );
   const extractedTaxable = toMoney(normalized.subtotal);
-  const calculatedTotal = toMoney(
-    taxableTotal + extractedTax + toMoney(normalized.roundOff)
-  );
+  const calculatedTotal = totals.grandTotal;
   const totalDifference = toMoney(calculatedTotal - toMoney(normalized.total));
 
   return {
@@ -87,12 +83,12 @@ function makeValidationStatus(normalized) {
     matches: {
       taxable:
         extractedTaxable === 0 ||
-        Math.abs(taxableTotal - extractedTaxable) <= 0.05,
+        Math.abs(taxableTotal - extractedTaxable) < 0.005,
       tax:
-        extractedTax === 0 || Math.abs(calculatedTax - extractedTax) <= 0.05,
+        extractedTax === 0 || Math.abs(calculatedTax - extractedTax) < 0.005,
       total:
         normalized.total === 0 ||
-        Math.abs(totalDifference) <= 0.05,
+        Math.abs(totalDifference) < 0.005,
     },
   };
 }
@@ -174,7 +170,7 @@ async function extractRawText(fileInput, mimeType) {
       const PDFParseClass = pdfLib.PDFParse || pdfLib;
       if (typeof PDFParseClass === "function" && PDFParseClass.prototype?.getText) {
         const parser = new PDFParseClass({ data: buffer });
-        const res = await parser.getText();
+        const res = await parser.getText().finally(() => parser.destroy?.());
         if (res && res.text && res.text.trim().length > 10) {
           return res.text;
         }
@@ -195,10 +191,29 @@ async function extractRawText(fileInput, mimeType) {
 
   // For images (PNG, JPG, WEBP, etc.)
   try {
-    const result = await Tesseract.recognize(buffer, "eng", {
-      logger: () => {},
-    });
-    return result.data.text || "";
+    const worker = await Tesseract.createWorker("eng");
+    try {
+      const first = (await worker.recognize(buffer)).data.text || "";
+      const score = text => {
+        const bill = parseInvoiceText(text);
+        const complete = bill.items.filter(row => !row.needsReviewFields.length).length;
+        return complete * 2 + Number(bill.hasPrintedTotal && bill.validation.matches.total);
+      };
+      // Grid rules can cause block segmentation to lose the bottom total.
+      // Try row-oriented segmentation only when the first pass is incomplete.
+      const initial = parseInvoiceText(first);
+      if (initial.items.length && initial.hasPrintedTotal && initial.validation.matches.total &&
+          initial.items.every(item => !item.needsReviewFields.length)) return first;
+      try {
+        await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SINGLE_COLUMN });
+        const second = (await worker.recognize(buffer)).data.text || "";
+        return score(second) > score(first) ? second : first;
+      } catch {
+        return first;
+      }
+    } finally {
+      await worker.terminate();
+    }
   } catch (imgErr) {
     console.error("Tesseract recognition error:", imgErr.message);
     throw new Error(
@@ -497,14 +512,14 @@ function parseInvoiceText(rawText) {
     const lower = line.toLowerCase();
 
     if (
-      lower.startsWith("total ") ||
+      /^total[:\s]/.test(lower) ||
       lower.includes("grand total") ||
       lower.includes("net total") ||
       lower.includes("invoice value")
     ) {
       if (!lower.includes("tax amount") && !lower.includes("hsn")) {
         const amounts = line.match(/\b\d+(?:,\d+)*(?:\.\d{1,2})\b/g);
-        if (amounts) {
+        if (amounts?.length === 1) {
           const candidate = parseFloat(amounts[0].replace(/[^\d.]/g, ""));
           if (!isNaN(candidate) && candidate > taxSum && candidate > normalized.total) {
             normalized.total = candidate;
@@ -520,9 +535,8 @@ function parseInvoiceText(rawText) {
       lower.includes("taxable amount")
     ) {
       const amounts = line.match(/\b\d+(?:,\d+)*(?:\.\d{1,2})\b/g);
-      if (amounts) {
-        const lastNum = parseFloat(amounts[amounts.length - 1].replace(/[^\d.]/g, ""));
-        if (!isNaN(lastNum) && lastNum > 0) normalized.subtotal = lastNum;
+      if (amounts?.length === 1) {
+        normalized.subtotal = toMoney(amounts[0]);
       }
     }
 
@@ -531,6 +545,7 @@ function parseInvoiceText(rawText) {
       if (roundMatch) {
         const lastRaw = roundMatch[roundMatch.length - 1];
         const isNegative =
+          /[−–]|\(\d+\.\d+\)/.test(line) ||
           /-\s*\)?\d|\(-\)|\(-/.test(line) ||
           /less\s*:/i.test(line);
         const amount = toMoney(lastRaw);
@@ -623,9 +638,14 @@ function parseInvoiceText(rawText) {
     const existingName = pendingDescLines.join(" ").replace(/\s+/g, " ").trim();
     const name = `${existingName} ${lineData.name || ""}`
       .replace(/\s+/g, " ")
-      .trim() || "Invoice Item";
-    const amount = toMoney(lineData.amount);
-    const gstRate = toMoney(lineData.gstRate);
+      .trim();
+    const numeric = value => {
+      if (value == null) return null;
+      const n = Number(String(value).replaceAll(",", ""));
+      return Number.isFinite(n) ? n : null;
+    };
+    const amount = numeric(lineData.amount);
+    const gstRate = numeric(lineData.gstRate);
 
     if (isAdditionalChargeName(name)) {
       normalized.additionalCharges.push({
@@ -636,17 +656,23 @@ function parseInvoiceText(rawText) {
         sourceIndex,
       });
     } else {
-      const quantity = toMoney(lineData.quantity) || 1;
-      const rate = toMoney(lineData.rate) || (amount > 0 ? amount / quantity : 0);
-
+      const quantity = numeric(lineData.quantity);
+      const rate = numeric(lineData.rate);
+      const discountPercent = numeric(lineData.discountPercent ?? 0);
+      const unit = lineData.unit || "";
+      const needsReviewFields = [];
+      if (!name) needsReviewFields.push("name");
+      if (!(quantity > 0)) needsReviewFields.push("quantity");
+      if (rate == null) needsReviewFields.push("rate");
+      if (discountPercent == null || discountPercent > 100) needsReviewFields.push("discountPercent");
+      if (gstRate == null || gstRate > 100) needsReviewFields.push("gstRate");
+      if (!unit) needsReviewFields.push("unit");
+      if (amount == null || purchaseLineAmounts(quantity, rate, discountPercent).amount !== amount) {
+        needsReviewFields.push("amount");
+      }
       normalized.items.push({
-        name,
-        hsnCode: lineData.hsnCode || "",
-        quantity,
-        rate: toMoney(rate),
-        gstRate,
-        amount: amount || toMoney(quantity * rate),
-        sourceIndex,
+        name, hsnCode: lineData.hsnCode || "", quantity, unit, rate, discountPercent,
+        gstRate, amount, needsReviewFields, sourceIndex,
       });
     }
 
@@ -654,9 +680,15 @@ function parseInvoiceText(rawText) {
   };
 
   for (let i = 0; i < itemSectionLines.length; i++) {
-    const line = itemSectionLines[i];
+    // Normalize grid strokes only in the parser. Keep rawText untouched.
+    const line = itemSectionLines[i].replace(/[|¦]/g, " ")
+      .replace(/^(\d{1,3})\/(?=[A-Za-z])/, "$1 ")
+      .replace(/(\d)\)(?=\s+\d+\s*%|\s+[a-z]+\b)/gi, "$1")
+      .replace(/([a-z]),(?=\s+[\d,]+\.\d{2}$)/gi, "$1")
+      .replace(/\s+/g, " ").trim();
     const lower = line.toLowerCase();
     if (
+      lower.startsWith("goods and services") ||
       lower.startsWith("no.") ||
       lower.startsWith("rate") ||
       lower.startsWith("sl ") ||
@@ -667,6 +699,9 @@ function parseInvoiceText(rawText) {
     }
 
     if (/^\d+(?:,\d+)*(?:\.\d{1,2})?$/.test(line.trim())) {
+      if (i === itemSectionLines.length - 1 && /\.\d{2}$/.test(line) && !normalized.subtotal) {
+        normalized.subtotal = toMoney(line);
+      }
       continue;
     }
 
@@ -683,22 +718,12 @@ function parseInvoiceText(rawText) {
     // Some embedded PDF tables are extracted right-to-left:
     // "1 Item name 1,953.00 Set 651.00 3 Set 18 % 83011000"
     // "1,953.00 Set 651.00 3 Set 18 % 83011000"
-    const amountFirstProductMatch = line.match(
-      /^(?:(\d+)\s+)?(.*?)\s*(\d+(?:,\d+)*(?:\.\d{1,2})?)\s+[A-Za-z]+\s+(\d+(?:,\d+)*(?:\.\d{1,2})?)\s+(\d+(?:\.\d+)?)\s+[A-Za-z]+\s+(\d+(?:\.\d+)?)\s*%?\s+(\d{4,8})$/
+    const reversed = line.match(
+      /^(?:\d+\s+)?(?:(.+?)\s+)?([\d,]+(?:\.\d{1,2})?)\s+(?:(\d+(?:\.\d+)?)\s*%\s*)?([a-z]+)\.?\s+([\d,]+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*([a-z]+)\.?\s+(\d+(?:\.\d+)?)\s*%?\s+(\d{4,8})$/i
     );
-
-    if (amountFirstProductMatch) {
-      pushParsedLine(
-        {
-          name: amountFirstProductMatch[2].trim(),
-          amount: amountFirstProductMatch[3],
-          rate: amountFirstProductMatch[4],
-          quantity: amountFirstProductMatch[5],
-          gstRate: amountFirstProductMatch[6],
-          hsnCode: amountFirstProductMatch[7],
-        },
-        i
-      );
+    if (reversed) {
+      const [, name, amount, discountPercent, , rate, quantity, unit, gstRate, hsnCode] = reversed;
+      pushParsedLine({ name, amount, discountPercent, rate, quantity, unit, gstRate, hsnCode }, i);
       continue;
     }
 
@@ -750,72 +775,22 @@ function parseInvoiceText(rawText) {
     // Common GST invoice row:
     // "1 Product Name 83011000 18 % 3 Set 651.00 Set 1,953.00"
     // "4 Freight Charges 9965 18 % 60.00"
-    const structuredMatch = line.match(
-      /^(?:(\d+)\s+)?(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s*%?\s*(?:(\d+(?:\.\d+)?)\s+[A-Za-z]+(?:\s+(\d+(?:,\d+)*(?:\.\d{1,2})?)(?:\s+[A-Za-z]+)?)?\s+)?(\d+(?:,\d+)*(?:\.\d{1,2})?)$/
+    const structured = line.match(
+      /^(?:\d+\s+)?(?:(.+?)\s+)?(\d{4,8})\s+(\d+(?:\.\d+)?)\s*%?\s+(?:(\d+(?:\.\d+)?)\s*([a-z]+)\.?\s+([\d,]+(?:\.\d+)?)(?:\s+[a-z]+\.?)?\s+(?:(\d+(?:\.\d+)?)\s*%\s*)?)?([\d,]+(?:\.\d{1,2})?)$/i
     );
-
-    if (structuredMatch) {
-      pushParsedLine(
-        {
-          name: structuredMatch[2].trim(),
-          hsnCode: structuredMatch[3],
-          gstRate: structuredMatch[4],
-          quantity: structuredMatch[5] || 0,
-          rate: structuredMatch[6] || 0,
-          amount: structuredMatch[7],
-        },
-        i
-      );
+    if (structured) {
+      const [, name, hsnCode, gstRate, quantity, unit, rate, discountPercent, amount] = structured;
+      pushParsedLine({ name, hsnCode, gstRate, quantity, unit, rate, discountPercent, amount }, i);
       continue;
     }
 
-    const amount = decimalNums[decimalNums.length - 1] || 0;
-    const hsn = hsnMatch ? hsnMatch[1] : "";
-    const textOnly = line
-      .replace(/\b\d+(?:,\d+)*(?:\.\d{1,2})?\b/g, "")
-      .replace(/\b\d{4,8}\b/g, "")
-      .replace(/[%,\t]/g, " ")
-      .replace(/\b(packet|pcs|nos|units|kg|box|bag|mtr|set|per)\b/gi, "")
-      .trim();
-
-    const candidates = decimalNums.filter((num) => num !== amount);
-    let quantity = 1;
-    let rate = candidates[candidates.length - 1] || amount;
-
-    for (let qIndex = 0; qIndex < candidates.length; qIndex++) {
-      for (let rIndex = 0; rIndex < candidates.length; rIndex++) {
-        if (qIndex === rIndex) continue;
-        const q = candidates[qIndex];
-        const r = candidates[rIndex];
-        if (q > 0 && r > 0 && Math.abs(q * r - amount) <= 0.05) {
-          quantity = q;
-          rate = r;
-          break;
-        }
-      }
-    }
-
-    pushParsedLine(
-      {
-        name: textOnly,
-        hsnCode: hsn,
-        quantity,
-        rate,
-        gstRate: decimalNums.includes(28)
-          ? 28
-          : decimalNums.includes(18)
-          ? 18
-          : decimalNums.includes(12)
-          ? 12
-          : decimalNums.includes(5)
-          ? 5
-          : 18,
-        amount,
-      },
-      i
-    );
+    // Ambiguous columns must stay blank. In particular the last decimal may
+    // be either an amount or a rate, and is never evidence for both.
+    const description = line.replace(/^\d+\s+/, "").split(/\b\d{4,8}\b|\b\d+\.\d+\b/)[0].trim();
+    pushParsedLine({ name: description, hsnCode: hsnMatch?.[1] }, i);
   }
 
+  if (pendingDescLines.length) pushParsedLine({}, itemSectionLines.length);
   for (const item of normalized.items) {
     delete item.sourceIndex;
   }
@@ -824,24 +799,8 @@ function parseInvoiceText(rawText) {
     charge.type = "charge";
   }
 
-  // Fallback: If no items found from multi-line check, try simple regex on lines
-  if (normalized.items.length === 0) {
-    for (const line of lines) {
-      const hsnMatch = line.match(/\b(\d{6,8})\b/);
-      const nums = line.match(/\b\d+(?:\.\d{1,2})\b/g);
-      if (hsnMatch && nums && nums.length >= 2) {
-        normalized.items.push({
-          name: "Invoice Item",
-          hsnCode: hsnMatch[1],
-          quantity: 1,
-          rate: parseFloat(nums[nums.length - 1]),
-          gstRate: 18,
-          amount: parseFloat(nums[nums.length - 1]),
-        });
-        break;
-      }
-    }
-  }
+  normalized.hasPrintedTotal = normalized.total > 0;
+  normalized.hasPrintedSubtotal = normalized.subtotal > 0;
 
   // Reconcile totals if missing
   if (
@@ -863,7 +822,7 @@ function parseInvoiceText(rawText) {
       (normalized.subtotal +
         normalized.cgst +
         normalized.sgst +
-        normalized.igst) *
+        normalized.igst + normalized.roundOff) *
         100
     ) / 100;
   }
@@ -887,7 +846,14 @@ async function processInvoice(fileInput, mimeType) {
   if (!normalized.invoiceNumber) needsReviewFields.push("invoiceNumber");
   if (!normalized.invoiceDate) needsReviewFields.push("invoiceDate");
   if (normalized.items.length === 0) needsReviewFields.push("items");
-  if (normalized.total <= 0) needsReviewFields.push("total");
+  normalized.additionalCharges.forEach((charge, index) => {
+    if (!charge.amount || charge.gstRate == null) needsReviewFields.push(`additionalCharges.${index}`);
+  });
+  if (Object.values(normalized.validation.matches).includes(false)) needsReviewFields.push("totals");
+  normalized.items.forEach((item, index) => {
+    for (const field of item.needsReviewFields) needsReviewFields.push(`items.${index}.${field}`);
+  });
+  if (!normalized.hasPrintedTotal) needsReviewFields.push("total");
 
   return {
     rawText,

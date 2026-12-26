@@ -543,3 +543,68 @@ describe("5. Purchase Confirmation & Math Validation", () => {
     assert.equal(fullStatus, "PAID");
   });
 });
+
+describe("Discounted supplier bill review", () => {
+  const text = require("node:fs").readFileSync(require.resolve("./ocrReference.txt"), "utf8");
+  const reversed = text.replace(/1 SAIF[^]*?Satin Steel/,
+    "1 SAIF OH003\n100X19X19mm HALF\nSatin Steel\n995.52 49 % Nos 488.00 4 Nos 18 % 83021020");
+
+  for (const [layout, source] of [["printed", text], ["amount first", reversed]]) {
+    it(`keeps discounted rate, units, continuations and freight in ${layout} order`, async () => {
+      const bill = parseInvoiceText(source);
+      const matched = await require("../services/matchingService").matchProducts(bill.items, "fixture", []);
+      assert.deepEqual(matched.map(row => [row.name, row.hsnCode, row.gstRate, row.quantity,
+        row.unit, row.rate, row.discountPercent, row.amount, row.needsReviewFields]), [
+        ["SAIF OH003 100X19X19mm HALF Satin Steel", "83021020", 18, 4, "Nos", 488, 49, 995.52, []],
+        ["LP SS Screw 6x19 Philips [500 Pcs]", "73181400", 18, 2, "Packet", 276, 0, 552, []],
+        ["Sparkle Hinges 5x12 S.S", "8302", 18, 1, "Nos", 62, 0, 62, []],
+      ]);
+      assert.deepEqual(bill.additionalCharges.map(c => [c.hsnCode, c.gstRate, c.amount]), [["9965", 18, 60]]);
+      assert.deepEqual([bill.subtotal, bill.cgst, bill.sgst, bill.roundOff, bill.total], [1669.52, 150.26, 150.26, -0.04, 1970]);
+      assert.deepEqual(bill.validation, {
+        itemsSubtotal: 1609.52, chargesSubtotal: 60, taxableTotal: 1669.52,
+        calculatedTax: 300.52, extractedTax: 300.52, calculatedTotal: 1970,
+        totalDifference: 0, matches: { taxable: true, tax: true, total: true },
+      });
+    });
+  }
+
+  it("accepts positive round-off and detects a one-paisa discrepancy", () => {
+    const positive = text.replace("Less : Round Up (-)0.04", "Round Off +0.96").replace("1,970.00", "1,971.00");
+    assert.equal(parseInvoiceText(positive).validation.calculatedTotal, 1971);
+    assert.equal(parseInvoiceText(positive.replace("+0.96", "+0.95")).validation.matches.total, false);
+  });
+
+  it("flags incomplete or inconsistent rows without inventing a quantity or rate", () => {
+    const [item] = parseInvoiceText(text.replace("4 Nos 488.00 Nos 49 % ", "")).items;
+    assert.deepEqual([item.quantity, item.rate, item.amount], [null, null, 995.52]);
+    assert.ok(item.needsReviewFields.includes("rate"));
+    const [bad] = parseInvoiceText(text.replace("995.52", "995.51")).items;
+    assert.ok(bad.needsReviewFields.includes("amount"));
+    const [missing] = parseInvoiceText(text.replace("995.52", "")).items;
+    assert.equal(missing.amount, null);
+    assert.ok(missing.needsReviewFields.includes("amount"));
+  });
+});
+
+it("handles table borders read as punctuation by image OCR", () => {
+  const result = parseInvoiceText(`Sl|Description of HSN/SAC| GST Quantity Rate per| Disc. % Amount,
+No.|Goods and Services Rate
+1|SAIF OH003 83021020) 18 % 4Nos| 488.00 Nos 49% 995.52
+100X19X19mm HALF
+Satin Steel
+2|LP SS Screw 6x19 Philips 73181400) 18 %| 2Packet| 276.00) Packet, 552.00
+[500 Pcs]
+3|Sparkle Hinges 5x12 S.S 8302| 18% 1 Nos 62.00 Nos 62.00
+4/Frieght Charges to 9965 18% 60.00
+Transport Alc
+1,669.52
+Output CGST 150.26
+Output SGST 150.26
+Less : Round Up (-)0.04
+Total 1,970.00`);
+  assert.deepEqual(result.items.map(row => [row.quantity, row.rate, row.unit, row.discountPercent]),
+    [[4, 488, "Nos", 49], [2, 276, "Packet", 0], [1, 62, "Nos", 0]]);
+  assert.equal(result.validation.calculatedTotal, 1970);
+  assert.equal(result.validation.totalDifference, 0);
+});

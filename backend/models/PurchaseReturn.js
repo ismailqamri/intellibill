@@ -17,6 +17,10 @@ const purchaseReturnItemSchema = new mongoose.Schema({
     required: true,
   },
 
+  purchaseItemId: mongoose.Schema.Types.ObjectId,
+  conversionFactor: Number,
+  inventoryQuantity: Number,
+
   rate: {
     type: Number,
     required: true,

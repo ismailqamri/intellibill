@@ -1,0 +1,55 @@
+.scope {
+  color: var(--ib-ink-soft);
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+
+.notes {
+  min-width: 150px;
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
+
+.view {
+  white-space: nowrap;
+}
+
+.detail {
+  width: min(620px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 1px solid var(--ib-line);
+  border-radius: 14px;
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+}
+
+.detail::backdrop {
+  background: rgba(12, 20, 22, 0.48);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  padding: 4px 24px 20px;
+}
+
+.fields dt {
+  color: var(--ib-ink-soft);
+  font-size: 13px;
+}
+
+.fields dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.header button {
+  background: var(--ib-primary);
+  border-color: var(--ib-primary);
+  color: var(--ib-primary-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}

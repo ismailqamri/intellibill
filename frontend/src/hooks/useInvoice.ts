@@ -16,7 +16,7 @@ export type InvoiceProduct = {
   _id: string;
   name: string;
   category?: string;
-  price: number;
+  price?: number;
   stock: number;
   stockRecorded?: boolean;
   unit?: string;

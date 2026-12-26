@@ -6633,3 +6633,30 @@ html[data-theme="dark"] .accounting-modal-backdrop {
   }
 }
 
+
+.purchases-item-form.purchases-converted-item-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+}
+.purchases-converted-item-form .purchases-product-field {
+  grid-column: 1 / -1;
+}
+
+.purchases-ocr-modal:has(.ocr-review-lines) { max-width: 1360px !important; }
+.ocr-review-container, .ocr-review-container .ocr-card, .ocr-summary-grid > * { min-width: 0; }
+.ocr-review-lines { table-layout: fixed; min-width: 1160px; }
+.ocr-review-lines th:first-child { width: 31%; }
+.ocr-review-lines th:nth-child(2), .ocr-review-lines th:nth-child(6),
+.ocr-review-lines th:nth-child(8) { width: 11%; }
+.ocr-review-lines th:last-child { width: 46px; }
+.ocr-review-lines textarea.ocr-table-input { height: auto; padding: 6px 8px; resize: vertical; }
+.ocr-review-lines .ocr-table-input[aria-invalid="true"] { border-color: #c14429; }
+.ocr-review-lines .ocr-needs-review-badge { display: block; margin-top: 5px; }
+.ocr-review-container summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.ocr-references .ocr-totals-row { margin-top: 6px; }
+.ocr-references input { width: 125px; }
+@media (max-width: 768px) {
+  .ocr-review-container .ocr-card { padding: 12px; }
+  .ocr-review-container .ocr-card-header, .ocr-supplier-selector-row,
+  .ocr-review-actions, .ocr-review-actions-right { flex-wrap: wrap; gap: 8px; }
+  .ocr-review-container .ocr-items-table:not(.ocr-review-lines) { min-width: 625px; }
+}
