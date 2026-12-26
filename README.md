@@ -34,6 +34,12 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 - Opening balances, business expenses, running balances
 - Payments, advances and returns automatically post to the ledger
 
+### WhatsApp Agent (Zero API Cost)
+- Direct GST Invoice PDF delivery and buyer payment reminders via QR-linked WhatsApp Web (`@whiskeysockets/baileys`) with ₹0 Meta Cloud API cost
+- Free `wa.me` click-to-chat message previews and fallback links
+- Serialized anti-spam pacing, weekly IST deduplication, dry-run reminder sweeps, and live delivery/read receipt tracking
+- See [`backend/WHATSAPP_AGENT_SETUP.md`](backend/WHATSAPP_AGENT_SETUP.md) for setup and guardrails
+
 ### Reports & Dashboard
 - Dashboard: sales, purchases, balances, outstanding amounts, low stock, recent invoices, sales trend chart
 - Sales, Purchase and GST reports with date filters (CGST / SGST / IGST, net GST)
@@ -167,6 +173,7 @@ Base URL: `/api`
 | Opening Balance | `GET/POST /opening-balance` |
 | Dashboard | `GET /dashboard` |
 | Reports | `GET /reports/sales`, `GET /reports/purchases`, `GET /reports/gst` (query: `from`, `to` as `YYYY-MM-DD`) |
+| WhatsApp Agent | `GET /whatsapp-agent/status`, `POST /whatsapp-agent/connect`, `POST /whatsapp-agent/invoices/:id/send-invoice`, `POST /whatsapp-agent/invoices/:id/send-reminder`, `POST /whatsapp-agent/run-reminders`, `GET /whatsapp-agent/history` |
 
 Protected routes expect an `Authorization: Bearer <token>` header.
 
