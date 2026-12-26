@@ -671,3 +671,28 @@ test("end-to-end real server-side GST PDF generation integrates cleanly with sen
   const res = await h.service.sendInvoiceDirect(USER, INV_ID);
   assert.equal(res.ok, true);
 });
+
+test("paid-in-full invoice caption omits due date/UPI prompt and nodemon ignores uploads", () => {
+  const paidCaption = formatInvoiceCaption({
+    invoice: {
+      invoiceNumber: "901/26-27",
+      invoiceDate: "2026-11-28T00:00:00Z",
+      dueDate: "2026-12-05T00:00:00Z",
+      grandTotal: 500,
+      paidAmount: 500,
+      balanceAmount: 0,
+      paymentStatus: "PAID",
+      customer: { name: "Cash Buyer" },
+    },
+    company: { companyName: "ABM Trading", upiId: "abm@upi" },
+  });
+  assert.match(paidCaption, /Paid in Full/);
+  assert.equal(paidCaption.includes("UPI ID"), false);
+
+  const nodemonCfg = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "../nodemon.json"), "utf8")
+  );
+  assert.ok(Array.isArray(nodemonCfg.ignore));
+  assert.ok(nodemonCfg.ignore.some((p) => p.includes("uploads")));
+});
+

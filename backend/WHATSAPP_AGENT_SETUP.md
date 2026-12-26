@@ -38,3 +38,9 @@ This module provides a free, direct WhatsApp invoice PDF and payment reminder ag
 - `POST /invoices/:invoiceId/send-reminder` — Send a payment reminder directly to the buyer (`{ ignoreBusinessHours?: boolean }`).
 - `POST /run-reminders` — Run a dry-run preview (`{ dryRun: true }`) or live batch reminder sweep (`{ dryRun: false }`).
 - `GET /history` — Combined audit log of agent-sent invoice PDFs and payment reminders.
+
+## Development & Production Deployment Notes
+
+- **Local Development (`nodemon.json`)**: `backend/nodemon.json` ignores `uploads/` so Baileys session key writes (`creds.json`, pre-keys) never trigger a server restart loop.
+- **Production Hosting**: Deploy `frontend/` on Vercel (set `NEXT_PUBLIC_API_URL` to your live backend URL) and run `backend/` on a persistent Node.js host (Render, Railway, Fly.io, or a VPS) connected to MongoDB Atlas so the WhatsApp WebSocket session stays online continuously.
+
