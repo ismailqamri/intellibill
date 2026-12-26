@@ -79,6 +79,17 @@ app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
 
+// Ensure default RBAC accounts (admin, manager, staff) exist so teammates share identical login credentials.
+databaseReady.then(async () => {
+  if (process.env.AUTO_SEED_DEFAULT_USERS !== "false") {
+    const { ensureDefaultUsers } = require("./services/seedDefaultUsers");
+    const { created } = await ensureDefaultUsers();
+    if (created.length) {
+      console.log(`Seeded default RBAC accounts: ${created.join(", ")}`);
+    }
+  }
+}).catch((err) => console.error("Default RBAC user seeding failed:", err.message));
+
 // Indexes must exist before any scheduler dispatch. Credentials and sending stay server-side.
 databaseReady.then(async () => {
   await require("./middleware/whatsappMiddleware").initializeWhatsApp();

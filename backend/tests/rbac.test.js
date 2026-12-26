@@ -26,6 +26,7 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 const { createUserController } = require("../controllers/userController");
+const { DEFAULT_USERS, ensureDefaultUsers } = require("../services/seedDefaultUsers");
 
 function createFakeUserModel(initialUsers = []) {
   const store = initialUsers.map((u) => ({ ...u }));
@@ -529,4 +530,42 @@ test("actual Express routers enforce RBAC permissions end-to-end", async () => {
     assert.equal(matrixRes.data.success, true);
     assert.equal(matrixRes.data.roles.length, 3);
   });
+});
+
+test("ensureDefaultUsers seeds admin, manager, and staff idempotently with fixed credentials", async () => {
+  const fakeUser = createFakeUserModel([]);
+
+  // First run creates all 3 roles
+  const first = await ensureDefaultUsers({
+    UserModel: fakeUser,
+    hashPassword: async (pw) => `hash:${pw}`,
+  });
+  assert.equal(DEFAULT_USERS.length, 3);
+  assert.equal(first.created.length, 3);
+  assert.equal(first.existing.length, 0);
+  assert.equal(first.usersByRole.admin.email, "admin@intellibill.local");
+  assert.equal(first.usersByRole.manager.email, "manager@intellibill.local");
+  assert.equal(first.usersByRole.staff.email, "staff@intellibill.local");
+
+  // Second run is idempotent and does not duplicate or overwrite passwords
+  fakeUser._store[0].password = "custom-hash";
+  const second = await ensureDefaultUsers({
+    UserModel: fakeUser,
+    hashPassword: async (pw) => `hash:${pw}`,
+  });
+  assert.equal(second.created.length, 0);
+  assert.equal(second.existing.length, 3);
+  assert.equal(fakeUser._store.length, 3);
+  assert.equal(fakeUser._store[0].password, "custom-hash");
+
+  // Reset mode restores canonical passwords and active status
+  fakeUser._store[1].isActive = false;
+  const reset = await ensureDefaultUsers({
+    UserModel: fakeUser,
+    resetPasswords: true,
+    hashPassword: async (pw) => `hash:${pw}`,
+  });
+  assert.equal(reset.existing.length, 3);
+  assert.equal(fakeUser._store[1].isActive, true);
+  assert.equal(fakeUser._store[1].role, "manager");
 });
