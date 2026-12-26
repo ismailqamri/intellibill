@@ -1,0 +1,18 @@
+Sl Description of HSN/SAC GST Quantity Rate per Disc. % Amount
+No. Goods and Services Rate
+1 SAIF OH003 83021020 18 % 4 Nos 488.00 Nos 49 % 995.52
+100X19X19mm HALF
+Satin Steel
+2 LP SS Screw 6x19 Philips 73181400 18 % 2 Packet 276.00 Packet 552.00
+[500 Pcs]
+3 Sparkle Hinges 5x12 S.S 8302 18 % 1 Nos 62.00 Nos 62.00
+4 Frieght Charges to 9965 18 % 60.00
+Transport A/c
+1,669.52
+Output CGST 150.26
+Output SGST 150.26
+Less : Round Up (-)0.04
+Total 1,970.00
+Taxable Value Central Tax State Tax Total Tax Amount
+1,669.52 9% 150.26 9% 150.26 300.52
+Total: 1,669.52 150.26 150.26 300.52

@@ -8,15 +8,11 @@ const productSchema = new mongoose.Schema(
       trim: true,
     },
 
-    category: {
-      type: String,
-      required: true,
-    },
+    purchaseMatchKey: { type: String, select: false },
 
-    price: {
-      type: Number,
-      required: true,
-    },
+    category: String,
+
+    price: Number,
 
     stock: {
       type: Number,
@@ -26,6 +22,12 @@ const productSchema = new mongoose.Schema(
     unit: {
       type: String,
       trim: true,
+    },
+
+    purchaseUnit: { type: String, trim: true, maxlength: 40 },
+    purchaseConversionFactor: {
+      type: Number,
+      validate: value => Number.isFinite(value) && value > 0,
     },
 
     reorderLevel: {
@@ -55,6 +57,11 @@ const productSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+productSchema.index(
+  { user: 1, purchaseMatchKey: 1 },
+  { unique: true, partialFilterExpression: { purchaseMatchKey: { $type: "string" } } }
 );
 
 module.exports = mongoose.model("Product", productSchema);

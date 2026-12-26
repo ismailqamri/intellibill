@@ -20,6 +20,7 @@ const navigation = [
   { label: "Procurement", path: "/procurement", icon: "reports" },
   { label: "Customers", path: "/customers", icon: "customers" },
   { label: "Suppliers", path: "/suppliers", icon: "suppliers" },
+  { label: "Expenses", path: "/expenses", icon: "accounting" },
   { label: "Accounting", path: "/accounting", icon: "accounting" },
   { label: "Reports", path: "/reports", icon: "reports" },
   { label: "WhatsApp Diagnostic", path: "/whatsapp-diagnostic", icon: "settings" },

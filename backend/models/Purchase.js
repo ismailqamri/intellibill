@@ -16,6 +16,11 @@ const purchaseItemSchema = new mongoose.Schema({
     required: true,
   },
 
+  purchaseUnit: String,
+  baseUnit: String,
+  conversionFactor: Number,
+  inventoryQuantity: Number,
+
   rate: {
     type: Number,
     required: true,
@@ -71,6 +76,8 @@ const purchaseAdditionalChargeSchema = new mongoose.Schema({
     min: 0,
   },
 
+  taxTreatment: { type: String, enum: ["taxable", "non_taxable"] },
+
   type: {
     type: String,
     default: "charge",
@@ -79,6 +86,9 @@ const purchaseAdditionalChargeSchema = new mongoose.Schema({
 
 const purchaseSchema = new mongoose.Schema(
   {
+    creationKey: { type: String, select: false },
+    creationDigest: { type: String, select: false },
+
     supplier: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Supplier",
@@ -138,6 +148,10 @@ const purchaseSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+
+    taxMode: { type: String, enum: ["intra", "inter"] },
+    beforeRoundOff: Number,
+    supplierInvoiceTotal: Number,
 
     roundOff: {
       type: Number,
@@ -240,6 +254,11 @@ const purchaseSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+purchaseSchema.index(
+  { user: 1, creationKey: 1 },
+  { unique: true, partialFilterExpression: { creationKey: { $type: "string" } } }
 );
 
 module.exports = mongoose.model("Purchase", purchaseSchema);

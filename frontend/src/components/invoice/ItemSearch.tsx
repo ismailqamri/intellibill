@@ -106,7 +106,7 @@ export default function ItemSearch({
                     : "HSN not available"}
                 </small>
               </span>
-              <span className="ib-num">{money(product.price)}</span>
+              <span className="ib-num">{product.price == null ? "Selling price not set" : money(product.price)}</span>
               <span>Stock {product.stock}</span>
             </button>
           ))}

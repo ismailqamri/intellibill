@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   CalendarDays,
   FileText,
@@ -17,6 +17,9 @@ import {
 } from "lucide-react";
 import PurchasePayments, { PurchasePaymentHistory, type PurchasePayment, type PaymentBill, type SettlementAdjustment } from "@/components/purchases/PurchasePayments";
 import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
+import PurchaseProductPicker, { type PurchaseProduct as Product } from "@/components/purchases/PurchaseProductPicker";
+import { matchPurchaseProducts, productNameKey } from "@/lib/purchaseProductMatch";
+import { purchaseLineAmounts, purchaseMoneyInput, purchaseTotals, purchaseUnits, reconcileSupplierPayable, type PurchaseCharge } from "@/lib/purchaseMath.mjs";
 import OcrPurchaseModal, { getBillFileUrl } from "@/components/purchases/OcrPurchaseModal";
 
 const API_URL =
@@ -35,22 +38,14 @@ type Supplier = {
   isActive?: boolean;
 };
 
-type Product = {
-  _id: string;
-  name: string;
-  category?: string;
-  price: number;
-  stock: number;
-  reorderLevel?: number;
-  supplier?: string;
-  gstRate?: number;
-  hsnCode?: string;
-};
-
 type PurchaseItem = {
   product: string;
   productName: string;
   quantity: number;
+  purchaseUnit?: string;
+  baseUnit?: string;
+  conversionFactor?: number;
+  inventoryQuantity?: number;
   rate: number;
   discountPercent: number;
   discountAmount: number;
@@ -58,6 +53,10 @@ type PurchaseItem = {
   amount: number;
   hsnCode: string;
 };
+
+type DraftPurchaseItem = Omit<PurchaseItem, "product"> & (
+  { product: string; newProduct?: never } | { product?: never; newProduct: true }
+);
 
 type Purchase = {
   _id: string;
@@ -69,6 +68,7 @@ type Purchase = {
     name: string;
     hsnCode?: string;
     gstRate?: number;
+    taxTreatment?: "taxable" | "non_taxable";
     amount: number;
     type?: string;
   }[];
@@ -78,6 +78,8 @@ type Purchase = {
   igst: number;
   totalTax: number;
   roundOff?: number;
+  beforeRoundOff?: number;
+  supplierInvoiceTotal?: number;
   grandTotal: number;
   paidAmount: number;
   creditUsed?: number;
@@ -90,6 +92,8 @@ type Purchase = {
   billFileUrl?: string;
   billOriginalName?: string;
 };
+
+type DraftCharge = Omit<PurchaseCharge, "amount" | "gstRate"> & { id: number; amount: string; gstRate: string };
 
 type PaymentMethod = "cash" | "upi" | "bank" | "card";
 
@@ -140,15 +144,14 @@ export default function PurchasesPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [creatingProduct, setCreatingProduct] = useState(false);
   const [creatingSupplier, setCreatingSupplier] = useState(false);
 
   const [error, setError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [success, setSuccess] = useState("");
 
   const [showForm, setShowForm] = useState(false);
   const [showOcrModal, setShowOcrModal] = useState(false);
-  const [showNewProduct, setShowNewProduct] = useState(false);
   const [showNewSupplier, setShowNewSupplier] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -168,19 +171,39 @@ export default function PurchasesPage() {
   // =====================================================
 
   const [selectedProduct, setSelectedProduct] = useState("");
+  const [productQuery, setProductQuery] = useState("");
+  const savingPurchaseLock = useRef(false);
+  const addingItem = useRef(false);
+  const productInput = useRef<HTMLInputElement>(null);
+  const quantityInput = useRef<HTMLInputElement>(null);
+  const [itemFeedback, setItemFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
+
+  useEffect(() => {
+    if (itemFeedback?.type !== "success") return;
+    const timeout = window.setTimeout(() => setItemFeedback(null), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [itemFeedback]);
   const [quantity, setQuantity] = useState("1");
+  const [purchaseUnit, setPurchaseUnit] = useState("");
+  const [baseUnit, setBaseUnit] = useState("");
+  const [conversionFactor, setConversionFactor] = useState("");
   const [rate, setRate] = useState("");
   const [discountPercent, setDiscountPercent] = useState("0");
   const [gstRate, setGstRate] = useState("18");
   const [hsnCode, setHsnCode] = useState("");
 
-  const [items, setItems] = useState<PurchaseItem[]>([]);
+  const [items, setItems] = useState<DraftPurchaseItem[]>([]);
 
   // =====================================================
   // ROUND OFF
   // =====================================================
 
-  const [roundOff, setRoundOff] = useState("");
+  const [supplierInvoiceTotal, setSupplierInvoiceTotal] = useState("");
+  const [payableTouched, setPayableTouched] = useState(false);
+  const payableInput = useRef<HTMLInputElement>(null);
+  const [taxMode, setTaxMode] = useState<"intra" | "inter">("intra");
+  const [chargeDrafts, setChargeDrafts] = useState<DraftCharge[]>([]);
+  const nextChargeId = useRef(0);
 
   // =====================================================
   // PAYMENT
@@ -203,21 +226,6 @@ export default function PurchasesPage() {
   const [newSupplierGST, setNewSupplierGST] = useState("");
   const [newSupplierCreditDays, setNewSupplierCreditDays] = useState("0");
   const [newSupplierNotes, setNewSupplierNotes] = useState("");
-
-  // =====================================================
-  // NEW PRODUCT
-  // =====================================================
-
-  const [newProductName, setNewProductName] = useState("");
-  const [newProductCategory, setNewProductCategory] = useState("");
-  const [newProductMRP, setNewProductMRP] = useState("");
-  const [newProductPurchaseRate, setNewProductPurchaseRate] =
-    useState("");
-  const [newProductQuantity, setNewProductQuantity] = useState("1");
-  const [newProductDiscount, setNewProductDiscount] = useState("0");
-  const [newProductGST, setNewProductGST] = useState("18");
-  const [newProductHSN, setNewProductHSN] = useState("");
-  const [newProductReorder, setNewProductReorder] = useState("10");
 
   // =====================================================
   // VIEW PURCHASE
@@ -252,7 +260,7 @@ export default function PurchasesPage() {
         purchaseResponse,
       ] = await Promise.all([
         fetch(`${API_URL}/suppliers`, { headers }),
-        fetch(`${API_URL}/products`, { headers }),
+        fetch(`${API_URL}/products`, { headers, cache: "no-store" }),
         fetch(`${API_URL}/purchases`, { headers }),
       ]);
 
@@ -374,55 +382,39 @@ export default function PurchasesPage() {
   // PURCHASE CALCULATIONS
   // =====================================================
 
-  const taxableAmount = useMemo(
-    () =>
-      items.reduce(
-        (total, item) =>
-          total + Number(item.amount || 0),
-        0
-      ),
-    [items]
-  );
+  const selectedInventoryProduct = products.find(product => product._id === selectedProduct);
+  const unitPreview = purchaseUnits(Number(quantity), { baseUnit, purchaseUnit, conversionFactor });
+  const charges: PurchaseCharge[] = chargeDrafts.map(charge => ({
+    name: charge.name.trim(), amount: purchaseMoneyInput(charge.amount) ?? 0,
+    taxTreatment: charge.taxTreatment,
+    gstRate: charge.taxTreatment === "taxable" ? Number(charge.gstRate) : 0,
+  }));
+  const invalidCharge = charges.some(charge =>
+    !charge.name || charge.amount <= 0 || !Number.isFinite(charge.gstRate) || charge.gstRate < 0 || charge.gstRate > 100);
+  const { itemSubtotal, taxableCharges, nonTaxableCharges, taxableAmount, cgst, sgst, igst, totalTax,
+    beforeRoundOff } = purchaseTotals(items, invalidCharge ? [] : charges, taxMode);
+  const payable = reconcileSupplierPayable(beforeRoundOff, supplierInvoiceTotal);
+  const payableError = payable.status === "missing"
+    ? "Enter the final payable amount printed on the supplier invoice."
+    : payable.status === "invalid" ? "Enter a non-negative currency amount with at most two decimal places." : "";
+  const showPayableError = payableTouched && !!payableError;
 
-  const totalTax = useMemo(
-    () =>
-      items.reduce((total, item) => {
-        const amount = Number(item.amount || 0);
-        const tax =
-          amount * (Number(item.gstRate || 0) / 100);
+  function updateCharge(id: number, changes: Partial<Omit<DraftCharge, "id">>) {
+    setChargeDrafts(previous => previous.map(charge => charge.id === id ? { ...charge, ...changes } : charge));
+  }
 
-        return total + tax;
-      }, 0),
-    [items]
-  );
-
-  const cgst =
-    Math.round((totalTax / 2) * 100) / 100;
-
-  const sgst =
-    Math.round((totalTax - cgst) * 100) / 100;
-
-  const beforeRoundOff =
-    Math.round(
-      (taxableAmount + totalTax) * 100
-    ) / 100;
-
-  const manualRoundOff =
-    roundOff === "" ? 0 : Number(roundOff) || 0;
-
-  const calculatedGrandTotal =
-    Math.round(
-      (beforeRoundOff + manualRoundOff) * 100
-    ) / 100;
+  function addCharge() {
+    const id = ++nextChargeId.current;
+    setChargeDrafts(previous => [...previous, { id, name: "", amount: "", taxTreatment: "non_taxable", gstRate: "0" }]);
+  }
 
   const paid = Math.max(
     Number(paidAmount) || 0,
     0
   );
 
-  const balance = Math.max(
-    calculatedGrandTotal - paid,
-    0
+  const balance = payable.payable === null ? null : Math.max(
+    0, Math.round(payable.payable * 100 - Math.round(paid * 100)) / 100
   );
 
   // =====================================================
@@ -441,24 +433,21 @@ export default function PurchasesPage() {
   };
 
   // =====================================================
-  // RESET NEW PRODUCT FORM
-  // =====================================================
-
-  const resetNewProductForm = () => {
-    setNewProductName("");
-    setNewProductCategory("");
-    setNewProductMRP("");
-    setNewProductPurchaseRate("");
-    setNewProductQuantity("1");
-    setNewProductDiscount("0");
-    setNewProductGST("18");
-    setNewProductHSN("");
-    setNewProductReorder("10");
-  };
-
-  // =====================================================
   // RESET PURCHASE FORM
   // =====================================================
+
+  function resetProductLine() {
+    setSelectedProduct("");
+    setProductQuery("");
+    setQuantity("1");
+    setPurchaseUnit("");
+    setBaseUnit("");
+    setConversionFactor("");
+    setRate("");
+    setDiscountPercent("0");
+    setGstRate("18");
+    setHsnCode("");
+  }
 
   const resetForm = () => {
     setSupplierId("");
@@ -467,32 +456,30 @@ export default function PurchasesPage() {
     setDueDate("");
     setNotes("");
 
-    setSelectedProduct("");
-    setQuantity("1");
-    setRate("");
-    setDiscountPercent("0");
-    setGstRate("18");
-    setHsnCode("");
+    resetProductLine();
+    setItemFeedback(null);
 
     setItems([]);
 
-    setRoundOff("");
+    setSupplierInvoiceTotal("");
+    setPayableTouched(false);
+    setTaxMode("intra");
+    setChargeDrafts([]);
 
     setPaidAmount("");
     setPaymentMethod("cash");
     setPaymentReference("");
 
     resetNewSupplierForm();
-    resetNewProductForm();
 
     setError("");
+    setSaveError("");
     setSuccess("");
   };
 
   const closeForm = () => {
     if (
       saving ||
-      creatingProduct ||
       creatingSupplier
     ) {
       return;
@@ -500,7 +487,6 @@ export default function PurchasesPage() {
 
     resetForm();
     setShowForm(false);
-    setShowNewProduct(false);
     setShowNewSupplier(false);
   };
 
@@ -508,26 +494,38 @@ export default function PurchasesPage() {
   // EXISTING PRODUCT SELECT
   // =====================================================
 
-  const handleProductChange = (productId: string) => {
-    setSelectedProduct(productId);
+  const handleProductChange = (product: Product, focusQuantity = true) => {
+    if (product._id === selectedProduct) {
+      if (focusQuantity) quantityInput.current?.focus();
+      return;
+    }
+    setSelectedProduct(product._id);
+    setProductQuery(product.name);
+    setBaseUnit(product.unit || "");
+    setPurchaseUnit(product.purchaseUnit || product.unit || "");
+    setConversionFactor(product.purchaseConversionFactor == null ? "" : String(product.purchaseConversionFactor));
+    setItemFeedback(current => current?.type === "error" ? null : current);
+    setRate("");
+    setDiscountPercent("0");
+    setGstRate(String(product.gstRate ?? 18));
+    setHsnCode(product.hsnCode || "");
+    if (focusQuantity) quantityInput.current?.focus();
+  };
 
-    const product = products.find(
-      (item) => item._id === productId
-    );
-
-    if (!product) {
+  function updateProductQuery(value: string) {
+    setProductQuery(value);
+    setItemFeedback(current => current?.type === "error" ? null : current);
+    if (selectedProduct) {
+      setSelectedProduct("");
+      setPurchaseUnit("");
+      setBaseUnit("");
+      setConversionFactor("");
       setRate("");
       setDiscountPercent("0");
       setGstRate("18");
       setHsnCode("");
-      return;
     }
-
-    setRate(String(product.price ?? 0));
-    setDiscountPercent("0");
-    setGstRate(String(product.gstRate ?? 18));
-    setHsnCode(product.hsnCode || "");
-  };
+  }
 
   // =====================================================
   // CREATE NEW SUPPLIER
@@ -652,292 +650,24 @@ export default function PurchasesPage() {
   };
 
   // =====================================================
-  // CREATE NEW PRODUCT + ADD TO PURCHASE
-  // =====================================================
-
-  const createNewProduct = async () => {
-    try {
-      setCreatingProduct(true);
-      setError("");
-      setSuccess("");
-
-      const token =
-        localStorage.getItem("token");
-
-      if (!token) {
-        throw new Error(
-          "Authentication token not found."
-        );
-      }
-
-      if (!newProductName.trim()) {
-        throw new Error(
-          "Please enter the product name."
-        );
-      }
-
-      if (!newProductCategory.trim()) {
-        throw new Error(
-          "Please enter the product category."
-        );
-      }
-
-      const mrp =
-        Number(newProductMRP);
-
-      if (
-        !Number.isFinite(mrp) ||
-        mrp < 0
-      ) {
-        throw new Error(
-          "Please enter a valid MRP / selling price."
-        );
-      }
-
-      const purchaseRate =
-        Number(newProductPurchaseRate);
-
-      if (
-        !Number.isFinite(
-          purchaseRate
-        ) ||
-        purchaseRate < 0
-      ) {
-        throw new Error(
-          "Please enter a valid purchase rate."
-        );
-      }
-
-      const productQuantity =
-        Number(newProductQuantity);
-
-      if (
-        !Number.isFinite(
-          productQuantity
-        ) ||
-        productQuantity <= 0
-      ) {
-        throw new Error(
-          "Purchase quantity must be greater than zero."
-        );
-      }
-
-      const discount =
-        Number(newProductDiscount);
-
-      if (
-        !Number.isFinite(discount) ||
-        discount < 0 ||
-        discount > 100
-      ) {
-        throw new Error(
-          "Discount must be between 0% and 100%."
-        );
-      }
-
-      const gst =
-        Number(newProductGST);
-
-      if (
-        !Number.isFinite(gst) ||
-        gst < 0
-      ) {
-        throw new Error(
-          "GST rate cannot be negative."
-        );
-      }
-
-      const reorder =
-        Number(newProductReorder);
-
-      if (
-        !Number.isFinite(
-          reorder
-        ) ||
-        reorder < 0
-      ) {
-        throw new Error(
-          "Reorder level cannot be negative."
-        );
-      }
-
-      // ---------------------------------------------------
-      // CREATE PRODUCT IN PRODUCT MASTER
-      // ---------------------------------------------------
-
-      const response =
-        await fetch(
-          `${API_URL}/products`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type":
-                "application/json",
-              Authorization:
-                `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              name:
-                newProductName.trim(),
-
-              category:
-                newProductCategory.trim(),
-
-              // Product.price = MRP / selling price
-              price: mrp,
-
-              // Purchase will add stock
-              stock: 0,
-
-              reorderLevel:
-                reorder,
-
-              supplier:
-                selectedSupplier?.name ||
-                "",
-
-              gstRate: gst,
-
-              hsnCode:
-                newProductHSN.trim(),
-            }),
-          }
-        );
-
-      const data =
-        await response.json();
-
-      if (
-        !response.ok ||
-        !data.success
-      ) {
-        throw new Error(
-          data.message ||
-            "Failed to create product."
-        );
-      }
-
-      const createdProduct: Product =
-        data.product;
-
-      if (!createdProduct?._id) {
-        throw new Error(
-          "Product was created but its ID was not returned."
-        );
-      }
-
-      // ---------------------------------------------------
-      // CALCULATE PURCHASE ITEM
-      // ---------------------------------------------------
-
-      const grossAmount =
-        productQuantity *
-        purchaseRate;
-
-      const discountAmount =
-        grossAmount *
-        (discount / 100);
-
-      const taxableLineAmount =
-        grossAmount -
-        discountAmount;
-
-      const roundedDiscount =
-        Math.round(
-          discountAmount * 100
-        ) / 100;
-
-      const roundedTaxable =
-        Math.round(
-          taxableLineAmount * 100
-        ) / 100;
-
-      const newPurchaseItem: PurchaseItem =
-        {
-          product:
-            createdProduct._id,
-
-          productName:
-            createdProduct.name,
-
-          quantity:
-            productQuantity,
-
-          rate:
-            purchaseRate,
-
-          discountPercent:
-            discount,
-
-          discountAmount:
-            roundedDiscount,
-
-          gstRate:
-            gst,
-
-          amount:
-            roundedTaxable,
-
-          hsnCode:
-            newProductHSN.trim() ||
-            createdProduct.hsnCode ||
-            "",
-        };
-
-      // Add product to local list
-      setProducts((current) => [
-        createdProduct,
-        ...current,
-      ]);
-
-      // Add product directly to purchase
-      setItems((current) => [
-        ...current,
-        newPurchaseItem,
-      ]);
-
-      resetNewProductForm();
-
-      setShowNewProduct(false);
-
-      setSuccess(
-        "New product created and added to this purchase."
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to create product."
-      );
-    } finally {
-      setCreatingProduct(false);
-    }
-  };
-
-  // =====================================================
   // ADD EXISTING PRODUCT ITEM
   // =====================================================
 
   const addItem = () => {
+    if (addingItem.current || savingPurchaseLock.current) return;
+    const showItemError = (message: string) => setItemFeedback({ type: "error", message });
     setError("");
 
-    if (!selectedProduct) {
-      setError(
-        "Please select a product."
-      );
+    const name = productQuery.trim();
+    if (!productNameKey(name)) {
+      showItemError("Enter a product name or choose a match.");
       return;
     }
-
-    const product =
-      products.find(
-        (item) =>
-          item._id === selectedProduct
-      );
-
-    if (!product) {
-      setError(
-        "Selected product was not found."
-      );
+    const matches = matchPurchaseProducts(products, name);
+    const product = selectedProduct ? products.find(item => item._id === selectedProduct) : matches.automatic;
+    if (!product && (selectedProduct || matches.exact.length || matches.identifierMatches.length)) {
+      showItemError("Choose the intended product from the matching results.");
+      productInput.current?.focus();
       return;
     }
 
@@ -959,18 +689,18 @@ export default function PurchasesPage() {
       ) ||
       itemQuantity <= 0
     ) {
-      setError(
+      showItemError(
         "Quantity must be greater than zero."
       );
       return;
     }
 
     if (
-      !Number.isFinite(itemRate) ||
+      !rate.trim() || !Number.isFinite(itemRate) ||
       itemRate < 0
     ) {
-      setError(
-        "Purchase rate cannot be negative."
+      showItemError(
+        "Enter a valid purchase rate."
       );
       return;
     }
@@ -982,7 +712,7 @@ export default function PurchasesPage() {
       itemDiscount < 0 ||
       itemDiscount > 100
     ) {
-      setError(
+      showItemError(
         "Discount must be between 0% and 100%."
       );
       return;
@@ -994,40 +724,28 @@ export default function PurchasesPage() {
       ) ||
       itemGstRate < 0
     ) {
-      setError(
+      showItemError(
         "GST rate cannot be negative."
       );
       return;
     }
 
-    const grossAmount =
-      itemQuantity *
-      itemRate;
+    const units = purchaseUnits(itemQuantity, { baseUnit: baseUnit || product?.unit || "",
+      purchaseUnit: purchaseUnit || product?.unit || "", conversionFactor });
+    if (!units) {
+      showItemError("Enter distinct purchase and inventory units and an explicit factor for a unit conversion.");
+      return;
+    }
+    const { discountAmount: roundedDiscount, amount: roundedTaxable } = purchaseLineAmounts(itemQuantity, itemRate, itemDiscount);
+    if (purchaseMoneyInput(roundedDiscount) == null || purchaseMoneyInput(roundedTaxable) == null) {
+      showItemError("The purchase line total is too large.");
+      return;
+    }
 
-    const discountAmount =
-      grossAmount *
-      (itemDiscount / 100);
-
-    const taxableLineAmount =
-      grossAmount -
-      discountAmount;
-
-    const roundedDiscount =
-      Math.round(
-        discountAmount * 100
-      ) / 100;
-
-    const roundedTaxable =
-      Math.round(
-        taxableLineAmount * 100
-      ) / 100;
-
-    const newItem: PurchaseItem = {
-      product:
-        product._id,
-
-      productName:
-        product.name,
+    const newItem: DraftPurchaseItem = {
+      ...(product ? { product: product._id } : { newProduct: true as const }),
+      productName: product?.name || name,
+      ...units,
 
       quantity:
         itemQuantity,
@@ -1049,22 +767,34 @@ export default function PurchasesPage() {
 
       hsnCode:
         hsnCode ||
-        product.hsnCode ||
+        product?.hsnCode ||
         "",
     };
 
-    setItems((current) => [
-      ...current,
-      newItem,
-    ]);
-
-    setSelectedProduct("");
-    setQuantity("1");
-    setRate("");
-    setDiscountPercent("0");
-    setGstRate("18");
-    setHsnCode("");
+    appendPurchaseLine(newItem);
   };
+
+  function appendPurchaseLine(item: DraftPurchaseItem) {
+    if (addingItem.current) return;
+    addingItem.current = true;
+    setItems(current => [...current, item]);
+    resetProductLine();
+    setItemFeedback({ type: "success", message: `${item.productName} added.` });
+
+    // Focus the cleared search after React has applied the line reset.
+    window.requestAnimationFrame(() => {
+      addingItem.current = false;
+      productInput.current?.focus();
+    });
+  }
+
+  function handleEntryEnter(event: KeyboardEvent<HTMLElement>, onEnter: () => void) {
+    if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) onEnter();
+  }
 
   // =====================================================
   // REMOVE ITEM
@@ -1087,8 +817,11 @@ export default function PurchasesPage() {
 
   const handleSavePurchase =
     async () => {
+      if (savingPurchaseLock.current) return;
+      savingPurchaseLock.current = true;
       try {
         setSaving(true);
+        setSaveError("");
         setError("");
         setSuccess("");
 
@@ -1127,21 +860,18 @@ export default function PurchasesPage() {
           );
         }
 
-        if (
-          calculatedGrandTotal <= 0
-        ) {
-          throw new Error(
-            "Purchase total must be greater than zero."
-          );
+        if (invalidCharge) throw new Error("Complete or remove each additional charge.");
+        if (payable.status !== "ready") {
+          setPayableTouched(true);
+          payableInput.current?.focus();
+          return;
         }
 
-        if (
-          paid >
-          calculatedGrandTotal
-        ) {
-          throw new Error(
-            "Paid amount cannot be greater than the purchase total."
-          );
+        if (paidAmount.trim() && (purchaseMoneyInput(paidAmount) === null || Number(paidAmount) < 0)) {
+          throw new Error("Enter a non-negative paid amount with at most two decimal places.");
+        }
+        if (paid > payable.payable) {
+          throw new Error("Paid amount cannot be greater than the purchase total.");
         }
 
         const payments =
@@ -1172,8 +902,11 @@ export default function PurchasesPage() {
           items:
             items.map(
               (item) => ({
-                product:
-                  item.product,
+                product: item.product,
+                newProduct: item.newProduct,
+                purchaseUnit: item.purchaseUnit,
+                baseUnit: item.baseUnit,
+                conversionFactor: item.conversionFactor,
 
                 productName:
                   item.productName,
@@ -1216,24 +949,17 @@ export default function PurchasesPage() {
               sgst.toFixed(2)
             ),
 
-          igst: 0,
+          igst,
+          taxMode,
+          supplierInvoiceTotal: payable.payable,
+          additionalCharges: charges,
 
           totalTax:
             Number(
               totalTax.toFixed(2)
             ),
 
-          roundOff:
-            Number(
-              manualRoundOff.toFixed(2)
-            ),
-
-          grandTotal:
-            Number(
-              calculatedGrandTotal.toFixed(
-                2
-              )
-            ),
+          grandTotal: payable.payable,
 
           payments,
 
@@ -1287,12 +1013,13 @@ export default function PurchasesPage() {
         resetForm();
         setShowForm(false);
       } catch (err) {
-        setError(
+        setSaveError(
           err instanceof Error
             ? err.message
             : "Unable to create purchase."
         );
       } finally {
+        savingPurchaseLock.current = false;
         setSaving(false);
       }
     };
@@ -1897,7 +1624,6 @@ export default function PurchasesPage() {
                 onClick={closeForm}
                 disabled={
                   saving ||
-                  creatingProduct ||
                   creatingSupplier
                 }
               >
@@ -1995,7 +1721,6 @@ export default function PurchasesPage() {
                       }}
                       disabled={
                         saving ||
-                        creatingProduct ||
                         creatingSupplier
                       }
                     >
@@ -2109,97 +1834,32 @@ export default function PurchasesPage() {
                   Add Products
                 </div>
 
-                <div
-                  style={{
-                    display:
-                      "flex",
-                    justifyContent:
-                      "flex-end",
-                    marginBottom:
-                      "14px",
-                  }}
-                >
-
-                  <button
-                    type="button"
-                    className="purchases-primary-btn"
-                    onClick={() => {
-                      setError("");
-                      setShowNewProduct(
-                        true
-                      );
-                    }}
-                  >
-                    <Plus size={16} />
-                    Add New Product
-                  </button>
-
-                </div>
-
                 {/* EXISTING PRODUCT */}
 
-                <div className="purchases-item-form">
+                <div className="purchases-item-form purchases-converted-item-form" onKeyDown={event => handleEntryEnter(event, addItem)}>
 
-                  <label className="purchases-product-field">
-
-                    <span>
-                      Existing Product
-                    </span>
-
-                    <select
-                      value={
-                        selectedProduct
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        handleProductChange(
-                          event.target.value
-                        )
-                      }
-                    >
-
-                      <option value="">
-                        Select existing product
-                      </option>
-
-                      {products.map(
-                        (
-                          product
-                        ) => (
-                          <option
-                            key={
-                              product._id
-                            }
-                            value={
-                              product._id
-                            }
-                          >
-                            {
-                              product.name
-                            }{" "}
-                            · Stock:{" "}
-                            {
-                              product.stock
-                            }
-                          </option>
-                        )
-                      )}
-
-                    </select>
-
-                  </label>
+                  <PurchaseProductPicker
+                    products={products}
+                    inputRef={productInput}
+                    query={productQuery}
+                    selected={selectedProduct}
+                    disabled={saving}
+                    onQuery={updateProductQuery}
+                    onSelect={handleProductChange}
+                    onNewName={() => quantityInput.current?.focus()}
+                  />
 
                   <label>
 
                     <span>
-                      Quantity
+                      Purchase Quantity
                     </span>
 
                     <input
+                      ref={quantityInput}
                       type="number"
-                      min="1"
-                      step="1"
+                      min="0"
+                      step="any"
                       value={
                         quantity
                       }
@@ -2212,6 +1872,21 @@ export default function PurchasesPage() {
                       }
                     />
 
+                  </label>
+
+                  <label><span>Purchase Unit</span>
+                    <input value={purchaseUnit} placeholder="e.g. Packet, Box"
+                      onChange={event => { setPurchaseUnit(event.target.value); setConversionFactor(""); }} />
+                  </label>
+                  <label><span>Inventory Unit</span>
+                    <input value={baseUnit} placeholder="e.g. PCS, KG"
+                      readOnly={!!selectedInventoryProduct}
+                      title={selectedInventoryProduct ? "Set this unit in Inventory." : undefined}
+                      onChange={event => setBaseUnit(event.target.value)} />
+                  </label>
+                  <label><span>Conversion Factor</span>
+                    <input type="number" min="0" step="any" placeholder="1"
+                      value={conversionFactor} onChange={event => setConversionFactor(event.target.value)} />
                   </label>
 
                   <label>
@@ -2269,6 +1944,7 @@ export default function PurchasesPage() {
                     </span>
 
                     <select
+                      aria-label="GST %"
                       value={
                         gstRate
                       }
@@ -2340,6 +2016,20 @@ export default function PurchasesPage() {
                   </button>
 
                 </div>
+
+                {unitPreview && unitPreview.conversionFactor !== 1 && (
+                  <p className="purchases-field-help">
+                    Adds {unitPreview.inventoryQuantity.toLocaleString("en-IN")} {unitPreview.baseUnit} to stock.
+                    {rate.trim() && <> Effective unit cost before GST: ₹{(purchaseLineAmounts(Number(quantity), Number(rate), Number(discountPercent)).amount / unitPreview.inventoryQuantity).toLocaleString("en-IN", { maximumFractionDigits: 6 })}.</>}
+                  </p>
+                )}
+                <p className="purchases-field-help">Press Enter in a product-entry field to add the line.</p>
+                {itemFeedback && (
+                  <p role={itemFeedback.type === "error" ? "alert" : "status"}
+                    className={itemFeedback.type === "error" ? "purchases-alert purchases-alert-error" : "purchases-field-help"}>
+                    {itemFeedback.message}
+                  </p>
+                )}
 
                 {/* ITEMS TABLE */}
 
@@ -2417,6 +2107,7 @@ export default function PurchasesPage() {
                                     item.productName
                                   }
                                 </strong>
+                                {item.newProduct && <div className="purchases-field-help">New product — will be created on save</div>}
                               </td>
 
                               <td>
@@ -2429,7 +2120,10 @@ export default function PurchasesPage() {
                               <td>
                                 {
                                   item.quantity
-                                }
+                                }{item.purchaseUnit ? ` ${item.purchaseUnit}` : ""}
+                                {item.conversionFactor != null && item.conversionFactor !== 1 && (
+                                  <small className="purchases-field-help"> · Stock {item.inventoryQuantity} {item.baseUnit}</small>
+                                )}
                               </td>
 
                               <td>
@@ -2494,6 +2188,30 @@ export default function PurchasesPage() {
 
               </section>
 
+              <section className="purchases-form-section" aria-label="Additional charges">
+                <div className="purchases-form-section-title"><Receipt size={17} /> Additional Charges</div>
+                {chargeDrafts.map((charge, index) => (
+                  <div className="purchases-form-grid" key={charge.id} role="group" aria-label={`Charge ${index + 1}`}>
+                    <label><span>Description</span><input placeholder="Freight, transport or other" value={charge.name}
+                      onChange={event => updateCharge(charge.id, { name: event.target.value })} /></label>
+                    <label><span>Amount</span><input type="number" min="0.01" step="0.01" value={charge.amount}
+                      onChange={event => updateCharge(charge.id, { amount: event.target.value })} /></label>
+                    <label><span>GST treatment</span><select aria-label="GST treatment" value={charge.taxTreatment}
+                      onChange={event => updateCharge(charge.id, { taxTreatment: event.target.value === "taxable" ? "taxable" : "non_taxable" })}>
+                      <option value="non_taxable">No GST</option><option value="taxable">Taxable</option>
+                    </select></label>
+                    {charge.taxTreatment === "taxable" && <label><span>Charge GST %</span>
+                      <input type="number" min="0" max="100" step="0.01" value={charge.gstRate}
+                        onChange={event => updateCharge(charge.id, { gstRate: event.target.value })} />
+                    </label>}
+                    <button type="button" className="purchases-secondary-action"
+                      onClick={() => setChargeDrafts(previous => previous.filter(item => item.id !== charge.id))}>Remove charge</button>
+                  </div>
+                ))}
+                <button type="button" className="purchases-secondary-action" onClick={addCharge}>Add charge</button>
+                {invalidCharge && <p className="purchases-field-help">Complete or remove each charge to reconcile this bill.</p>}
+              </section>
+
               {/* ==========================================
                   NOTES + SUMMARY
               ========================================== */}
@@ -2533,6 +2251,17 @@ export default function PurchasesPage() {
                 </div>
 
                 <div className="purchases-summary-card">
+
+                  <label><span>GST mode</span>
+                    <select aria-label="GST mode" value={taxMode}
+                      onChange={event => setTaxMode(event.target.value === "inter" ? "inter" : "intra")}>
+                      <option value="intra">CGST + SGST</option><option value="inter">IGST</option>
+                    </select>
+                  </label>
+                  <div className="purchases-summary-row"><span>Items after discounts</span><strong>{formatCurrency(itemSubtotal)}</strong></div>
+                  {taxableCharges > 0 && <div className="purchases-summary-row"><span>Taxable charges</span><strong>{formatCurrency(taxableCharges)}</strong></div>}
+                  {nonTaxableCharges > 0 && <div className="purchases-summary-row"><span>Charges without GST</span><strong>{formatCurrency(nonTaxableCharges)}</strong></div>}
+                  {taxMode === "inter" && <div className="purchases-summary-row"><span>IGST</span><strong>{formatCurrency(igst)}</strong></div>}
 
                   <div className="purchases-summary-row">
 
@@ -2593,7 +2322,7 @@ export default function PurchasesPage() {
                   <div className="purchases-summary-row">
 
                     <span>
-                      Before Round Off
+                      Amount Before Round-off
                     </span>
 
                     <strong>
@@ -2604,50 +2333,42 @@ export default function PurchasesPage() {
 
                   </div>
 
+                  <div className="purchases-summary-payment">
+                    <label htmlFor="supplier-invoice-payable">
+                      <span id="supplier-payable-label">Supplier Invoice Payable *</span>
+                      <input
+                        ref={payableInput}
+                        id="supplier-invoice-payable"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        required
+                        autoComplete="off"
+                        aria-labelledby="supplier-payable-label"
+                        aria-describedby={showPayableError ? "supplier-payable-error" : "supplier-payable-help"}
+                        aria-invalid={showPayableError}
+                        value={supplierInvoiceTotal}
+                        onBlur={() => setPayableTouched(true)}
+                        onChange={event => setSupplierInvoiceTotal(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  {showPayableError ? (
+                    <p id="supplier-payable-error" className="purchases-alert purchases-alert-error" role="alert">{payableError}</p>
+                  ) : (
+                    <p id="supplier-payable-help" className="purchases-field-help">Enter the final payable printed on the bill.</p>
+                  )}
+
                   <div className="purchases-summary-row">
-
-                    <span>
-                      Round Off
-                    </span>
-
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={
-                        roundOff
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setRoundOff(
-                          event.target.value
-                        )
-                      }
-                      placeholder="0.00"
-                      style={{
-                        width:
-                          "100px",
-                        textAlign:
-                          "right",
-                      }}
-                    />
-
+                    <span>Round-off Adjustment</span>
+                    <strong>{payable.roundOff === null ? "—" :
+                      `${payable.roundOff < 0 ? "−" : payable.roundOff > 0 ? "+" : ""}${formatCurrency(Math.abs(payable.roundOff))}`}</strong>
                   </div>
 
                   <div className="purchases-summary-divider" />
-
                   <div className="purchases-summary-total">
-
-                    <span>
-                      Grand Total
-                    </span>
-
-                    <strong>
-                      {formatCurrency(
-                        calculatedGrandTotal
-                      )}
-                    </strong>
-
+                    <span>Grand Total</span>
+                    <strong>{payable.payable === null ? "—" : formatCurrency(payable.payable)}</strong>
                   </div>
 
                   <div className="purchases-summary-payment">
@@ -2754,9 +2475,7 @@ export default function PurchasesPage() {
                     </span>
 
                     <strong>
-                      {formatCurrency(
-                        balance
-                      )}
+                      {balance === null ? "—" : formatCurrency(balance)}
                     </strong>
 
                   </div>
@@ -2766,6 +2485,8 @@ export default function PurchasesPage() {
               </section>
 
             </div>
+
+            {saveError && <p className="purchases-alert purchases-alert-error" role="alert">{saveError}</p>}
 
             <div className="purchases-modal-footer">
 
@@ -2777,7 +2498,6 @@ export default function PurchasesPage() {
                 }
                 disabled={
                   saving ||
-                  creatingProduct ||
                   creatingSupplier
                 }
               >
@@ -3159,479 +2879,6 @@ export default function PurchasesPage() {
       )}
 
       {/* =================================================
-          ADD NEW PRODUCT
-      ================================================= */}
-
-      {showNewProduct && (
-        <div className="purchases-modal-backdrop">
-
-          <div
-            className="purchases-modal"
-            style={{
-              maxWidth:
-                "820px",
-            }}
-          >
-
-            <div className="purchases-modal-header">
-
-              <div>
-
-                <div className="purchases-eyebrow">
-                  <Package size={15} />
-                  Inventory
-                </div>
-
-                <h2>
-                  Add New Product
-                </h2>
-
-                <p>
-                  Add the product and
-                  purchase details together.
-                </p>
-
-              </div>
-
-              <button
-                type="button"
-                className="purchases-close-btn"
-                onClick={() =>
-                  setShowNewProduct(
-                    false
-                  )
-                }
-                disabled={
-                  creatingProduct
-                }
-              >
-                <X size={19} />
-              </button>
-
-            </div>
-
-            <div className="purchases-modal-body">
-
-              <section className="purchases-form-section">
-
-                <div className="purchases-form-section-title">
-                  <Package size={17} />
-                  Product & Purchase Details
-                </div>
-
-                <div className="purchases-form-grid">
-
-                  {/* PRODUCT NAME */}
-
-                  <label>
-
-                    <span>
-                      Product Name *
-                    </span>
-
-                    <input
-                      type="text"
-                      placeholder="e.g. LP SS Screw 6x19 Phillips PVD Rose Gold"
-                      value={
-                        newProductName
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductName(
-                          event.target.value
-                        )
-                      }
-                    />
-
-                  </label>
-
-                  {/* CATEGORY */}
-
-                  <label>
-
-                    <span>
-                      Category *
-                    </span>
-
-                    <input
-                      type="text"
-                      placeholder="e.g. Hardware"
-                      value={
-                        newProductCategory
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductCategory(
-                          event.target.value
-                        )
-                      }
-                    />
-
-                  </label>
-
-                  {/* MRP */}
-
-                  <label>
-
-                    <span>
-                      MRP / Selling Price *
-                    </span>
-
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="0.00"
-                      value={
-                        newProductMRP
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductMRP(
-                          event.target.value
-                        )
-                      }
-                    />
-
-                    <small className="purchases-field-help">
-                      This is the product&apos;s
-                      selling MRP, not the
-                      supplier purchase rate.
-                    </small>
-
-                  </label>
-
-                  {/* PURCHASE RATE */}
-
-                  <label>
-
-                    <span>
-                      Purchase Rate *
-                    </span>
-
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="e.g. 423.00"
-                      value={
-                        newProductPurchaseRate
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductPurchaseRate(
-                          event.target.value
-                        )
-                      }
-                    />
-
-                  </label>
-
-                  {/* QUANTITY */}
-
-                  <label>
-
-                    <span>
-                      Purchase Quantity *
-                    </span>
-
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={
-                        newProductQuantity
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductQuantity(
-                          event.target.value
-                        )
-                      }
-                    />
-
-                  </label>
-
-                  {/* DISCOUNT */}
-
-                  <label>
-
-                    <span>
-                      Discount %
-                    </span>
-
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      value={
-                        newProductDiscount
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductDiscount(
-                          event.target.value
-                        )
-                      }
-                    />
-
-                  </label>
-
-                  {/* GST */}
-
-                  <label>
-
-                    <span>
-                      GST %
-                    </span>
-
-                    <select
-                      value={
-                        newProductGST
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductGST(
-                          event.target.value
-                        )
-                      }
-                    >
-
-                      <option value="0">
-                        0%
-                      </option>
-
-                      <option value="5">
-                        5%
-                      </option>
-
-                      <option value="12">
-                        12%
-                      </option>
-
-                      <option value="18">
-                        18%
-                      </option>
-
-                      <option value="28">
-                        28%
-                      </option>
-
-                    </select>
-
-                  </label>
-
-                  {/* HSN */}
-
-                  <label>
-
-                    <span>
-                      HSN Code
-                    </span>
-
-                    <input
-                      type="text"
-                      placeholder="e.g. 73181400"
-                      value={
-                        newProductHSN
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductHSN(
-                          event.target.value
-                        )
-                      }
-                    />
-
-                  </label>
-
-                  {/* REORDER */}
-
-                  <label>
-
-                    <span>
-                      Reorder Level
-                    </span>
-
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={
-                        newProductReorder
-                      }
-                      onChange={(
-                        event
-                      ) =>
-                        setNewProductReorder(
-                          event.target.value
-                        )
-                      }
-                    />
-
-                  </label>
-
-                </div>
-
-                {/* PREVIEW */}
-
-                <div
-                  style={{
-                    marginTop:
-                      "18px",
-                    padding:
-                      "16px",
-                    borderRadius:
-                      "10px",
-                    background:
-                      "var(--ib-bg)",
-                    border:
-                      "1px solid var(--ib-border)",
-                    fontSize:
-                      "13px",
-                    lineHeight:
-                      "1.7",
-                    color:
-                      "var(--ib-soft-ink)",
-                  }}
-                >
-
-                  <strong>
-                    Purchase Preview
-                  </strong>
-
-                  <br />
-
-                  Gross:{" "}
-                  {formatCurrency(
-                    Number(
-                      newProductQuantity ||
-                        0
-                    ) *
-                      Number(
-                        newProductPurchaseRate ||
-                          0
-                      )
-                  )}
-
-                  <br />
-
-                  Discount:{" "}
-                  {formatCurrency(
-                    Number(
-                      newProductQuantity ||
-                        0
-                    ) *
-                      Number(
-                        newProductPurchaseRate ||
-                          0
-                      ) *
-                      (Number(
-                        newProductDiscount ||
-                          0
-                      ) /
-                        100)
-                  )}
-
-                  <br />
-
-                  Taxable:{" "}
-                  {formatCurrency(
-                    Number(
-                      newProductQuantity ||
-                        0
-                    ) *
-                      Number(
-                        newProductPurchaseRate ||
-                          0
-                      ) *
-                      (1 -
-                        Number(
-                          newProductDiscount ||
-                            0
-                        ) /
-                          100)
-                  )}
-
-                  <br />
-
-                  <strong>
-                    Stock after purchase:
-                  </strong>{" "}
-                  {newProductQuantity ||
-                    0}{" "}
-                  units
-
-                </div>
-
-              </section>
-
-            </div>
-
-            <div className="purchases-modal-footer">
-
-              <button
-                type="button"
-                className="purchases-cancel-btn"
-                onClick={() =>
-                  setShowNewProduct(
-                    false
-                  )
-                }
-                disabled={
-                  creatingProduct
-                }
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                className="purchases-save-btn"
-                onClick={
-                  createNewProduct
-                }
-                disabled={
-                  creatingProduct
-                }
-              >
-
-                {creatingProduct ? (
-                  <>
-                    <RefreshCw
-                      size={16}
-                      className="purchases-spin"
-                    />
-
-                    Creating...
-                  </>
-                ) : (
-                  <>
-                    <Package size={16} />
-
-                    Create Product & Add
-                  </>
-                )}
-
-              </button>
-
-            </div>
-
-          </div>
-
-        </div>
-      )}
-
-      {/* =================================================
           VIEW PURCHASE
       ================================================= */}
 
@@ -3817,7 +3064,10 @@ export default function PurchasesPage() {
                             <td>
                               {
                                 item.quantity
-                              }
+                              }{item.purchaseUnit ? ` ${item.purchaseUnit}` : ""}
+                                {item.conversionFactor != null && item.conversionFactor !== 1 && (
+                                  <small className="purchases-field-help"> · Stock {item.inventoryQuantity} {item.baseUnit}</small>
+                                )}
                             </td>
 
                             <td>
@@ -3890,9 +3140,7 @@ export default function PurchasesPage() {
                               GST
                             </th>
 
-                            <th>
-                              Taxable
-                            </th>
+                            <th>Amount</th>
 
                           </tr>
 
@@ -3917,8 +3165,7 @@ export default function PurchasesPage() {
                                 </td>
 
                                 <td>
-                                  {Number(charge.gstRate || 0)}
-                                  %
+                                  {charge.taxTreatment === "non_taxable" ? "No GST" : `${Number(charge.gstRate || 0)}%`}
                                 </td>
 
                                 <td>
@@ -3997,6 +3244,12 @@ export default function PurchasesPage() {
                   </strong>
 
                 </div>
+
+                <div>
+                  <span>Amount Before Round-off</span>
+                  <strong>{formatCurrency(viewPurchase.beforeRoundOff ?? (viewPurchase.grandTotal - (viewPurchase.roundOff || 0)))}</strong>
+                </div>
+                {(viewPurchase.igst || 0) > 0 && <div><span>IGST</span><strong>{formatCurrency(viewPurchase.igst)}</strong></div>}
 
                 <div>
 

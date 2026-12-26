@@ -122,6 +122,10 @@ export default function NewInvoicePage() {
   }
 
   function addProduct(product: InvoiceProduct) {
+    if (product.price == null) {
+      setError("Set this product’s selling price in Inventory before adding it to an invoice.");
+      return;
+    }
     setError("");
     setProductQuery("");
     dispatch({ type: "add_product", product });

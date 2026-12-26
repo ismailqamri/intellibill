@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { purchaseUnits } from "@/lib/purchaseMath.mjs";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
@@ -9,10 +10,12 @@ const API_URL =
 type Product = {
   _id: string;
   name: string;
-  category: string;
-  price: number;
+  category?: string;
+  price?: number;
   stock: number;
   unit?: string;
+  purchaseUnit?: string;
+  purchaseConversionFactor?: number;
   reorderLevel?: number;
   gstRate: number;
   hsnCode?: string;
@@ -25,6 +28,8 @@ type ProductForm = {
   price: string;
   stock: string;
   unit: string;
+  purchaseUnit: string;
+  purchaseConversionFactor: string;
   reorderLevel: string;
   gstRate: string;
   hsnCode: string;
@@ -36,6 +41,8 @@ const emptyForm: ProductForm = {
   price: "",
   stock: "0",
   unit: "",
+  purchaseUnit: "",
+  purchaseConversionFactor: "",
   reorderLevel: "10",
   gstRate: "18",
   hsnCode: "",
@@ -207,6 +214,8 @@ export default function InventoryPage() {
       price: String(product.price ?? ""),
       stock: String(product.stock ?? 0),
       unit: product.unit ?? "",
+      purchaseUnit: product.purchaseUnit ?? "",
+      purchaseConversionFactor: product.purchaseConversionFactor?.toString() ?? "",
       reorderLevel: String(product.reorderLevel ?? 10),
       gstRate: String(product.gstRate ?? 0),
       hsnCode: product.hsnCode || "",
@@ -236,7 +245,7 @@ export default function InventoryPage() {
         return;
       }
 
-      if (!form.category.trim()) {
+      if ((!editingProduct || editingProduct.category) && !form.category.trim()) {
         setError("Category is required.");
         return;
       }
@@ -246,7 +255,7 @@ export default function InventoryPage() {
       const reorderLevel = Number(form.reorderLevel);
       const gstRate = Number(form.gstRate);
 
-      if (!Number.isFinite(price) || price < 0) {
+      if ((!editingProduct || editingProduct.price != null || !!form.price.trim()) && (!form.price.trim() || !Number.isFinite(price) || price < 0)) {
         setError("Enter a valid non-negative MRP.");
         return;
       }
@@ -266,14 +275,23 @@ export default function InventoryPage() {
         return;
       }
 
+      if ((form.purchaseUnit.trim() || form.purchaseConversionFactor.trim()) &&
+          (!form.unit.trim() || !form.purchaseUnit.trim() || !form.purchaseConversionFactor.trim() ||
+            !purchaseUnits(1, { baseUnit: form.unit, purchaseUnit: form.purchaseUnit, conversionFactor: form.purchaseConversionFactor }))) {
+        setError("Enter an inventory unit, purchase unit and an explicit valid factor.");
+        return;
+      }
+
       const token = localStorage.getItem("token");
 
       const payload = {
         name: form.name.trim(),
-        category: form.category.trim(),
-        price,
+        ...(form.category.trim() ? { category: form.category.trim() } : {}),
+        ...(form.price.trim() ? { price } : {}),
         stock,
         unit: form.unit.trim(),
+        purchaseUnit: form.purchaseUnit.trim(),
+        purchaseConversionFactor: form.purchaseConversionFactor.trim(),
         reorderLevel,
         gstRate,
         hsnCode: form.hsnCode.trim(),
@@ -517,7 +535,7 @@ export default function InventoryPage() {
                     setForm({ ...form, category: event.target.value })
                   }
                   placeholder="e.g. Dairy"
-                  required
+                  required={!editingProduct || !!editingProduct.category}
                 />
               </label>
 
@@ -532,7 +550,7 @@ export default function InventoryPage() {
                     setForm({ ...form, price: event.target.value })
                   }
                   placeholder="30.00"
-                  required
+                  required={!editingProduct || editingProduct.price != null}
                 />
               </label>
 
@@ -541,7 +559,7 @@ export default function InventoryPage() {
                 <input
                   type="number"
                   min="0"
-                  step="1"
+                  step="any"
                   value={form.stock}
                   onChange={(event) =>
                     setForm({ ...form, stock: event.target.value })
@@ -559,6 +577,17 @@ export default function InventoryPage() {
                   }
                   placeholder="e.g. PCS, KG, Sheets"
                 />
+              </label>
+
+              <label>
+                Default Purchase Unit
+                <input value={form.purchaseUnit} placeholder="Optional, e.g. Packet"
+                  onChange={event => setForm({ ...form, purchaseUnit: event.target.value })} />
+              </label>
+              <label>
+                Inventory Units per Purchase Unit
+                <input type="number" min="0" step="any" value={form.purchaseConversionFactor} placeholder="Optional"
+                  onChange={event => setForm({ ...form, purchaseConversionFactor: event.target.value })} />
               </label>
 
               <label>
@@ -730,7 +759,7 @@ export default function InventoryPage() {
                         <td>{product.category || "—"}</td>
 
                         <td className="inventory-price">
-                          {formatCurrency(product.price)}
+                          {product.price == null ? "—" : formatCurrency(product.price)}
                         </td>
 
                         <td>{product.gstRate ?? 0}%</td>

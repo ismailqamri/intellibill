@@ -331,7 +331,7 @@ export default function ItemsTable({
                         >
                           <span className="sales-product-option-main">
                             <strong>{product.name}</strong>
-                            <span className="ib-num">{money(product.price)}</span>
+                            <span className="ib-num">{product.price == null ? "Selling price not set" : money(product.price)}</span>
                           </span>
                           <small>{product.category?.trim() ? `Category: ${product.category.trim()}` : "Category not assigned"}</small>
                           <small>{stockRefresh === null ? "Checking available stock…" : productStockLabel(stockRefresh === "unavailable" ? {} : product)}</small>
