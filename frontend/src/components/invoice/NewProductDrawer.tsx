@@ -5,6 +5,7 @@ export type NewProductForm = {
   category: string;
   price: string;
   stock: string;
+  unit: string;
   reorderLevel: string;
   gstRate: string;
   hsnCode: string;
@@ -77,6 +78,14 @@ export default function NewProductDrawer({
               min="0"
               value={form.stock}
               onChange={(event) => onChange({ ...form, stock: event.target.value })}
+            />
+          </label>
+          <label>
+            Stock unit
+            <input
+              value={form.unit}
+              onChange={(event) => onChange({ ...form, unit: event.target.value })}
+              placeholder="e.g. PCS, KG, Sheets"
             />
           </label>
           <label>

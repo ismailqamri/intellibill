@@ -5,6 +5,36 @@ dist
 build
 __pycache__
 *.pyc
-.DS_Storebackend/uploads/
 backend/uploads/
 .DS_Store
+
+# Local environment and credential files
+.env.*
+*.env
+.envrc
+.envrc.*
+.npmrc
+.netrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# Local databases and generated files
+*.db
+*.sqlite
+*.sqlite3
+*.bson
+*.bson.gz
+*.dump
+*.dump.gz
+*.archive
+*.archive.gz
+dump/
+.venv/
+venv/
+.cache/
+coverage/
+*.tsbuildinfo

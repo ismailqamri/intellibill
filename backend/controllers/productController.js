@@ -25,7 +25,13 @@ exports.getProducts = async (req, res) => {
     const query = req.user?.id
       ? { $or: [{ user: req.user.id }, { user: { $exists: false } }] }
       : {};
-    const products = await Product.find(query);
+    const records = await Product.find(query);
+    const products = records.map(product => {
+      const data = product.toObject();
+      // Hydration supplies a default zero when a legacy record has no stored stock.
+      if (product.$isDefault("stock")) data.stockRecorded = false;
+      return data;
+    });
 
     res.json({
       success: true,

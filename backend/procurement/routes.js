@@ -3,7 +3,7 @@ const { protect } = require("../middleware/authMiddleware");
 const { createVerifyOwner } = require("./auth");
 const { parseHistoryQuery, ProcurementError } = require("./validation");
 const { getHistory } = require("./demandHistoryService");
-function createProcurementRouter({ history = getHistory, verifyOwner = createVerifyOwner(), now = () => new Date() } = {}) {
+function createProcurementRouter({ history = getHistory, verifyOwner = createVerifyOwner(), now = () => new Date(), moduleService } = {}) {
     const router = express.Router();
     router.use(protect, verifyOwner);
     const retrieve = single => async (req, res) => {
@@ -21,6 +21,7 @@ function createProcurementRouter({ history = getHistory, verifyOwner = createVer
     };
     router.get("/products/:productId/demand-history", retrieve(true));
     router.get("/demand-history", retrieve(false));
+    router.use(require("./moduleRoutes").createModuleRouter({ service: moduleService || require("./service").createService({ now }) }));
     return router;
 }
 module.exports = { createProcurementRouter, router: createProcurementRouter() };

@@ -1,5 +1,7 @@
 "use client";
 
+import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
+import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type BalanceData = {
@@ -12,9 +14,11 @@ type BalanceData = {
 
 type LedgerEntry = {
   _id: string;
-  type: "CREDIT" | "DEBIT";
+  type: "CREDIT" | "DEBIT" | "ADJUSTMENT";
   amount: number;
-  paymentMethod: "cash" | "upi" | "bank" | "card";
+  paymentMethod: "cash" | "upi" | "bank" | "card" | "cheque" | "non_cash";
+  paymentDate?: string;
+  reference?: string;
   source: string;
   sourceId?: string;
   description?: string;
@@ -223,8 +227,12 @@ export default function AccountingPage() {
   };
 
   useEffect(() => {
-    loadAccountingData();
+    const timer = window.setTimeout(() => { void loadAccountingData(); }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
+
+  usePurchasePaymentRefresh(() => { void loadAccountingData(); });
+  useInvoicePaymentRefresh(() => { void loadAccountingData(); });
 
   const filteredLedgerEntries = useMemo(() => {
     return ledgerEntries.filter((entry) => {
@@ -233,7 +241,7 @@ export default function AccountingPage() {
 
       const paymentMatch =
         paymentFilter === "ALL" ||
-        entry.paymentMethod === paymentFilter;
+        entry.paymentMethod === paymentFilter || (paymentFilter === "bank" && entry.paymentMethod === "cheque");
 
       return typeMatch && paymentMatch;
     });
@@ -510,6 +518,7 @@ export default function AccountingPage() {
               <option value="ALL">All Types</option>
               <option value="CREDIT">Credit</option>
               <option value="DEBIT">Debit</option>
+              <option value="ADJUSTMENT">Non-cash adjustment</option>
             </select>
 
             <select
@@ -520,6 +529,7 @@ export default function AccountingPage() {
               className="accounting-filter"
             >
               <option value="ALL">All Methods</option>
+              <option value="non_cash">Non-cash</option>
               {paymentMethods.map((method) => (
                 <option key={method.value} value={method.value}>
                   {method.label}
@@ -566,7 +576,7 @@ export default function AccountingPage() {
               ) : (
                 filteredLedgerEntries.map((entry) => (
                   <tr key={entry._id}>
-                    <td>{formatDate(entry.createdAt)}</td>
+                    <td>{formatDate(entry.paymentDate || entry.createdAt)}</td>
 
                     <td>
                       <strong>{entry.source}</strong>
@@ -580,7 +590,7 @@ export default function AccountingPage() {
 
                     <td>
                       <span className="accounting-method">
-                        {entry.paymentMethod.toUpperCase()}
+                        {entry.type === "ADJUSTMENT" ? "NON-CASH" : entry.paymentMethod.toUpperCase()}
                       </span>
                     </td>
 
@@ -588,19 +598,19 @@ export default function AccountingPage() {
                       <span
                         className={`accounting-type accounting-type-${entry.type.toLowerCase()}`}
                       >
-                        {entry.type}
+                        {entry.type === "ADJUSTMENT" ? "NON-CASH ADJUSTMENT" : entry.type}
                       </span>
                     </td>
 
                     <td className="accounting-amount-column">
                       <strong
                         className={
-                          entry.type === "CREDIT"
+                          entry.type === "ADJUSTMENT" ? "accounting-adjustment-text" : entry.type === "CREDIT"
                             ? "accounting-credit-text"
                             : "accounting-debit-text"
                         }
                       >
-                        {entry.type === "CREDIT" ? "+" : "-"}
+                        {entry.type === "ADJUSTMENT" ? "" : entry.type === "CREDIT" ? "+" : "-"}
                         {formatCurrency(entry.amount)}
                       </strong>
                     </td>

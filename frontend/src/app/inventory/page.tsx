@@ -12,6 +12,7 @@ type Product = {
   category: string;
   price: number;
   stock: number;
+  unit?: string;
   reorderLevel?: number;
   gstRate: number;
   hsnCode?: string;
@@ -23,6 +24,7 @@ type ProductForm = {
   category: string;
   price: string;
   stock: string;
+  unit: string;
   reorderLevel: string;
   gstRate: string;
   hsnCode: string;
@@ -33,6 +35,7 @@ const emptyForm: ProductForm = {
   category: "",
   price: "",
   stock: "0",
+  unit: "",
   reorderLevel: "10",
   gstRate: "18",
   hsnCode: "",
@@ -203,6 +206,7 @@ export default function InventoryPage() {
       category: product.category || "",
       price: String(product.price ?? ""),
       stock: String(product.stock ?? 0),
+      unit: product.unit ?? "",
       reorderLevel: String(product.reorderLevel ?? 10),
       gstRate: String(product.gstRate ?? 0),
       hsnCode: product.hsnCode || "",
@@ -269,6 +273,7 @@ export default function InventoryPage() {
         category: form.category.trim(),
         price,
         stock,
+        unit: form.unit.trim(),
         reorderLevel,
         gstRate,
         hsnCode: form.hsnCode.trim(),
@@ -546,6 +551,17 @@ export default function InventoryPage() {
               </label>
 
               <label>
+                Stock unit
+                <input
+                  value={form.unit}
+                  onChange={(event) =>
+                    setForm({ ...form, unit: event.target.value })
+                  }
+                  placeholder="e.g. PCS, KG, Sheets"
+                />
+              </label>
+
+              <label>
                 Reorder Level
                 <input
                   type="number"
@@ -720,7 +736,7 @@ export default function InventoryPage() {
                         <td>{product.gstRate ?? 0}%</td>
 
                         <td>
-                          <strong>{product.stock ?? 0}</strong>
+                          <strong>{product.stock ?? 0}{product.unit ? ` ${product.unit}` : ""}</strong>
                         </td>
 
                         <td>{product.reorderLevel ?? 10}</td>

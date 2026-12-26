@@ -1,10 +1,11 @@
+const { legacyPurchaseScope: customerRecordScope } = require("../services/legacyPurchaseScope");
+const { customerReceivables } = require("../services/customerReceivables");
 const Customer = require("../models/Customer");
-const Invoice = require("../models/Invoice");
 
 // Create Customer
 exports.createCustomer = async (req, res) => {
   try {
-    const customer = await Customer.create(req.body);
+    const customer = await Customer.create({ ...req.body, user: req.user.id });
 
     res.status(201).json({
       success: true,
@@ -21,7 +22,7 @@ exports.createCustomer = async (req, res) => {
 // Get All Customers
 exports.getCustomers = async (req, res) => {
   try {
-    const customers = await Customer.find().sort({ createdAt: -1 });
+    const customers = await Customer.find(customerRecordScope(req.user.id)).sort({ createdAt: -1 });
 
     res.json({
       success: true,
@@ -39,7 +40,7 @@ exports.getCustomers = async (req, res) => {
 // Get Single Customer
 exports.getCustomer = async (req, res) => {
   try {
-    const customer = await Customer.findById(req.params.id);
+    const customer = await Customer.findOne({ _id: req.params.id, ...customerRecordScope(req.user.id) });
 
     if (!customer) {
       return res.status(404).json({
@@ -63,9 +64,12 @@ exports.getCustomer = async (req, res) => {
 // Update Customer
 exports.updateCustomer = async (req, res) => {
   try {
-    const customer = await Customer.findByIdAndUpdate(
-      req.params.id,
-      req.body,
+    const updates = { ...req.body };
+    delete updates.user;
+    delete updates._id;
+    const customer = await Customer.findOneAndUpdate(
+      { _id: req.params.id, ...customerRecordScope(req.user.id) },
+      updates,
       {
         new: true,
         runValidators: true,
@@ -94,7 +98,7 @@ exports.updateCustomer = async (req, res) => {
 // Delete Customer
 exports.deleteCustomer = async (req, res) => {
   try {
-    const customer = await Customer.findByIdAndDelete(req.params.id);
+    const customer = await Customer.findOneAndDelete({ _id: req.params.id, ...customerRecordScope(req.user.id) });
 
     if (!customer) {
       return res.status(404).json({
@@ -118,39 +122,10 @@ exports.deleteCustomer = async (req, res) => {
 // Customer Summary
 exports.getCustomerSummary = async (req, res) => {
   try {
-    const invoices = await Invoice.find({
-      customer: req.params.id,
-    });
-
-    const totalInvoices = invoices.length;
-
-    const totalSales = invoices.reduce(
-      (sum, invoice) => sum + Number(invoice.grandTotal || 0),
-      0
-    );
-
-    const totalPaid = invoices.reduce(
-      (sum, invoice) => sum + Number(invoice.paidAmount || 0),
-      0
-    );
-
-    const totalOutstanding = invoices.reduce(
-      (sum, invoice) => sum + Number(invoice.balanceAmount || 0),
-      0
-    );
-
-    res.status(200).json({
-      success: true,
-      customerId: req.params.id,
-      totalInvoices,
-      totalSales,
-      totalPaid,
-      totalOutstanding,
-    });
+    const summary = await customerReceivables(req.user.id, req.params.id);
+    if (!summary) return res.status(404).json({ success: false, message: "Customer not found" });
+    res.set("Cache-Control", "no-store").status(200).json({ success: true, ...summary, summary });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    res.status(error.status || 500).json({ success: false, message: error.status ? error.message : "Customer summary could not be loaded" });
   }
 };

@@ -1,6 +1,8 @@
-# Procurement Phase 1 — Demand History Engine
+# Procurement demand history API (Phase 1)
 
-This module implements historical product-unit sales aggregation only. It does not forecast demand, recommend procurement, write business records, alter stock, create orders, run jobs or interact with WhatsApp. It adds no Mongoose schemas or indexes and uses no new dependencies. Existing Product, Invoice and User models are reused without changes.
+The complete module now extends this engine. See [API_GUIDE.md](API_GUIDE.md) and [SETUP_GUIDE.md](SETUP_GUIDE.md) for forecasts, supplier policies, recommendations and the dashboard. The Phase 1 service and contracts described below are preserved.
+
+The Phase 1 demand-history service implements historical product-unit sales aggregation only. It does not forecast demand, recommend procurement, write business records, alter stock, create orders, run jobs or interact with WhatsApp. It adds no Mongoose schemas or indexes and uses no new dependencies. Existing Product, Invoice and User models are reused without changes.
 
 ## Ownership and authentication
 
@@ -117,6 +119,6 @@ Normal backend `npm test` already includes `tests/*.test.js`; no package script 
 - `node --test tests/procurementDemandHistory.test.js`
 - Targeted ESLint from backend using the already installed frontend binary:
   `../frontend/node_modules/.bin/eslint --config procurement/eslint.config.cjs procurement/*.js tests/procurementDemandHistory*.js --no-cache`
-- Existing frontend TypeScript check: `./node_modules/.bin/tsc --noEmit --incremental false` from frontend. No frontend source changes are made by Phase 1.
+- Existing frontend TypeScript check: `./node_modules/.bin/tsc --noEmit --incremental false` from frontend. Phase 1 made no frontend source changes; the complete module adds the isolated procurement page and navigation entry.
 
-The optional integration suite accepts ONLY `PROCUREMENT_TEST_MONGODB_URI=mongodb://127.0.0.1:27141/intellibill_procurement_test`. Start a disposable mongod with its own temporary dbpath on that port. The suite never loads `.env`, drops only that dedicated test database, uses synthetic records and local HTTP, and makes no Meta requests. It verifies actual aggregation, all payment states, cancellation fields, numeric corruption, same-name products, cross-owner references, date boundaries, missing dates, JWT ownership and source caps, and confirms source invoices/stock are unchanged by history retrieval. Never point tests at application data.
+The optional demand-history integration suite reads `PROCUREMENT_TEST_MONGODB_URI` and accepts only the loopback instance on port 27141 with database `intellibill_procurement_test`. Start a disposable mongod with its own temporary dbpath on that port. The suite never loads `.env`, drops only that dedicated test database, uses synthetic records and local HTTP, and makes no Meta requests. It verifies actual aggregation, all payment states, cancellation fields, numeric corruption, same-name products, cross-owner references, date boundaries, missing dates, JWT ownership and source caps, and confirms source invoices/stock are unchanged by history retrieval. Never point tests at application data.

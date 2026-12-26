@@ -23,6 +23,11 @@ const productSchema = new mongoose.Schema(
       default: 0,
     },
 
+    unit: {
+      type: String,
+      trim: true,
+    },
+
     reorderLevel: {
       type: Number,
       default: 10,

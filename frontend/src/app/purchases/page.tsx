@@ -15,6 +15,8 @@ import {
   X,
   ExternalLink,
 } from "lucide-react";
+import PurchasePayments, { PurchasePaymentHistory, type PurchasePayment, type PaymentBill, type SettlementAdjustment } from "@/components/purchases/PurchasePayments";
+import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
 import OcrPurchaseModal, { getBillFileUrl } from "@/components/purchases/OcrPurchaseModal";
 
 const API_URL =
@@ -81,6 +83,8 @@ type Purchase = {
   creditUsed?: number;
   balanceAmount: number;
   paymentStatus: string;
+  payments?: PurchasePayment[];
+  settlementAdjustments?: SettlementAdjustment[];
   dueDate?: string;
   notes?: string;
   billFileUrl?: string;
@@ -116,6 +120,8 @@ function getToday() {
 
 function statusClass(status?: string) {
   switch (status) {
+    case "SETTLED":
+      return "purchases-status purchases-status-paid";
     case "PAID":
       return "purchases-status purchases-status-paid";
     case "PARTIAL":
@@ -217,6 +223,7 @@ export default function PurchasesPage() {
   // VIEW PURCHASE
   // =====================================================
 
+  const [paymentPurchase, setPaymentPurchase] = useState<Purchase | null>(null);
   const [viewPurchase, setViewPurchase] =
     useState<Purchase | null>(null);
 
@@ -1348,6 +1355,18 @@ export default function PurchasesPage() {
       }
     };
 
+  usePurchasePaymentRefresh(() => {
+    void fetchData();
+    if (viewPurchase) void openPurchase(viewPurchase._id);
+  });
+
+  function paymentRecorded(bill: PaymentBill) {
+    setPurchases(previous => previous.map(p => p._id === bill._id ? { ...p, ...bill, supplier: p.supplier } : p));
+    setViewPurchase(previous => previous?._id === bill._id ? { ...previous, ...bill } : previous);
+    setPaymentPurchase(null);
+    setSuccess("Supplier payment recorded. Purchase, supplier payable and accounting balances are updated.");
+  }
+
   // =====================================================
   // UI
   // =====================================================
@@ -1825,6 +1844,7 @@ export default function PurchasesPage() {
                           >
                             View
                           </button>
+                          <button type="button" className="purchases-view-btn" disabled={purchase.balanceAmount <= 0} onClick={() => { setViewPurchase(null); setPaymentPurchase(purchase); }}>Record Payment</button>
 
                         </td>
 
@@ -4050,6 +4070,7 @@ export default function PurchasesPage() {
 
               </div>
 
+              <PurchasePaymentHistory payments={viewPurchase.payments} adjustments={viewPurchase.settlementAdjustments} />
               {viewPurchase.notes && (
                 <div className="purchases-view-notes">
 
@@ -4098,6 +4119,8 @@ export default function PurchasesPage() {
 
         </div>
       )}
+
+      {paymentPurchase && <PurchasePayments purchase={paymentPurchase} onClose={() => setPaymentPurchase(null)} onRecorded={paymentRecorded} />}
 
       {/* OCR PURCHASE SCAN & REVIEW MODAL */}
       <OcrPurchaseModal

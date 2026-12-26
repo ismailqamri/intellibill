@@ -2,10 +2,12 @@ import { KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } 
 import { createPortal } from "react-dom";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { InvoiceItem, InvoiceProduct } from "@/hooks/useInvoice";
+import { productStockLabel } from "@/lib/productStock";
 import { InvoiceLineCalculation } from "@/lib/invoiceMath";
 
 type ItemsTableProps = {
   products: InvoiceProduct[];
+  fetchProducts: (signal: AbortSignal) => Promise<InvoiceProduct[]>;
   query: string;
   highlightedIndex: number;
   inputRef: React.RefObject<HTMLInputElement | null>;
@@ -30,6 +32,7 @@ const money = (value: number) =>
 
 export default function ItemsTable({
   products,
+  fetchProducts,
   query,
   highlightedIndex,
   inputRef,
@@ -47,26 +50,63 @@ export default function ItemsTable({
   const searchCellRef = useRef<HTMLTableCellElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const [isProductDropdownOpen, setIsProductDropdownOpen] = useState(false);
+  const [stockRefresh, setStockRefresh] = useState<InvoiceProduct[] | "unavailable" | null>(null);
   const [dropdownRect, setDropdownRect] = useState<DOMRect | null>(null);
   const lineByProduct = new Map(lines.map((line) => [line.productId, line]));
   const stockWarnings = lines.filter((line) => line.exceedsStock);
+  const searchProducts = Array.isArray(stockRefresh) ? stockRefresh : products;
   const trimmedQuery = query.trim().toLowerCase();
   const filteredProducts = useMemo(() => {
     if (!isProductDropdownOpen) return [];
 
     const matchingProducts = trimmedQuery
-      ? products.filter((product) => {
+      ? searchProducts.filter((product) => {
           const haystack = `${product.name} ${product.sku || ""} ${product.barcode || ""}`.toLowerCase();
           return haystack.includes(trimmedQuery);
         })
-      : products;
+      : searchProducts;
 
     return matchingProducts.slice(0, 50);
-  }, [isProductDropdownOpen, products, trimmedQuery]);
+  }, [isProductDropdownOpen, searchProducts, trimmedQuery]);
   const safeHighlightedIndex = Math.min(
     highlightedIndex,
     Math.max(filteredProducts.length - 1, 0)
   );
+
+  function closeDropdown() {
+    setIsProductDropdownOpen(false);
+    setStockRefresh(null);
+  }
+
+  useEffect(() => {
+    if (!isProductDropdownOpen) return;
+    const controller = new AbortController();
+    let refreshing = false;
+
+    async function refreshStock() {
+      if (refreshing || document.hidden) return;
+      refreshing = true;
+      try {
+        const latest = await fetchProducts(controller.signal);
+        if (!controller.signal.aborted) setStockRefresh(latest);
+      } catch {
+        if (!controller.signal.aborted) setStockRefresh("unavailable");
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    void refreshStock();
+    const timer = window.setInterval(refreshStock, 15_000);
+    window.addEventListener("focus", refreshStock);
+    document.addEventListener("visibilitychange", refreshStock);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshStock);
+      document.removeEventListener("visibilitychange", refreshStock);
+    };
+  }, [isProductDropdownOpen, fetchProducts]);
 
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
@@ -75,7 +115,7 @@ export default function ItemsTable({
         !searchCellRef.current.contains(event.target as Node) &&
         !dropdownRef.current?.contains(event.target as Node)
       ) {
-        setIsProductDropdownOpen(false);
+        closeDropdown();
         onHighlight(0);
       }
     }
@@ -108,12 +148,12 @@ export default function ItemsTable({
     onAddProduct(product);
     onQueryChange("");
     onHighlight(0);
-    setIsProductDropdownOpen(false);
+    closeDropdown();
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") {
-      setIsProductDropdownOpen(false);
+      closeDropdown();
       onHighlight(0);
       return;
     }
@@ -293,6 +333,8 @@ export default function ItemsTable({
                             <strong>{product.name}</strong>
                             <span className="ib-num">{money(product.price)}</span>
                           </span>
+                          <small>{product.category?.trim() ? `Category: ${product.category.trim()}` : "Category not assigned"}</small>
+                          <small>{stockRefresh === null ? "Checking available stock…" : productStockLabel(stockRefresh === "unavailable" ? {} : product)}</small>
                           <small>{product.hsnCode ? `HSN: ${product.hsnCode}` : "HSN/SAC not provided"}</small>
                         </button>
                       ))}

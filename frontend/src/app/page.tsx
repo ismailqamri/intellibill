@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+
+import { summarizeReceivables, type HistoryInvoice } from "@/lib/salesHistory";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -17,14 +20,8 @@ type Product = {
   reorder_level?: number | string;
 };
 
-type Invoice = {
-  _id: string;
-  invoiceNumber?: string;
-  customerName?: string;
+type Invoice = HistoryInvoice & {
   totalAmount?: number;
-  grandTotal?: number;
-  status?: string;
-  createdAt?: string;
 };
 
 type DashboardStats = {
@@ -76,6 +73,7 @@ export default function DashboardPage() {
 
       fetch(`${API_URL}/invoices`, {
         headers,
+        cache: "no-store",
       }).then((response) =>
         response.ok
           ? response.json()
@@ -162,10 +160,13 @@ export default function DashboardPage() {
     };
   }, [products, invoices]);
 
-  const recentInvoices = useMemo(
-    () => invoices.slice(0, 5),
-    [invoices]
-  );
+  const receivables = summarizeReceivables(invoices);
+  const receivablesMetrics = [
+    { label: "Total Outstanding", value: money(receivables.totalOutstanding) },
+    { label: "Credit Bills", value: receivables.creditBills },
+    { label: "Overdue Bills", value: receivables.overdueBills },
+    { label: "Partially Paid", value: receivables.partiallyPaid },
+  ];
 
   /*
    * STOCK ALERTS
@@ -801,101 +802,50 @@ export default function DashboardPage() {
       </section>
 
       <section className="ib-grid2">
-        <article className="ib-card">
+        <article className="ib-card ib-receivables" aria-labelledby="receivables-heading" aria-busy={loading}>
           <div className="ib-card-head">
-            <div>
-              <h3>Recent invoices</h3>
-              <p>Latest sales activity</p>
-            </div>
-
-            <button
-              className="ib-link"
-              onClick={() =>
-                router.push("/sales")
-              }
-            >
-              View all →
-            </button>
+            <h3 id="receivables-heading">Receivables Overview</h3>
+            <Link className="ib-link" href="/credit-bills">View All Credit Bills</Link>
           </div>
 
-          {recentInvoices.length === 0 ? (
-            <div className="ib-empty">
-              No invoices have been
-              recorded yet.
-            </div>
+          {loading ? (
+            <div className="ib-empty" role="status">Loading receivables…</div>
+          ) : error ? (
+            <div className="ib-empty">Receivables could not be loaded.</div>
           ) : (
-            <div className="ib-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Invoice</th>
-                    <th>Customer</th>
-                    <th>Status</th>
-                    <th>Amount</th>
-                  </tr>
-                </thead>
+            <>
+              <dl className="ib-receivables-metrics">
+                {receivablesMetrics.map(({ label, value }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
 
-                <tbody>
-                  {recentInvoices.map(
-                    (invoice) => {
-                      const amount =
-                        Number(
-                          invoice.grandTotal ??
-                            invoice.totalAmount ??
-                            0
-                        );
-
-                      const status =
-                        String(
-                          invoice.status ||
-                            "Pending"
-                        ).toLowerCase();
-
-                      const paid =
-                        status === "paid" ||
-                        status ===
-                          "completed";
-
-                      return (
-                        <tr
-                          key={invoice._id}
-                        >
-                          <td className="ib-inv-id">
-                            {invoice.invoiceNumber ||
-                              `#${invoice._id.slice(
-                                -6
-                              )}`}
-                          </td>
-
-                          <td>
-                            {invoice.customerName ||
-                              "Walk-in customer"}
-                          </td>
-
-                          <td>
-                            <span
-                              className={`ib-status ${
-                                paid
-                                  ? "paid"
-                                  : "pending"
-                              }`}
-                            >
-                              {paid
-                                ? "Paid"
-                                : "Pending"}
-                            </span>
-                          </td>
-
-                          <td className="ib-amt">
-                            {money(amount)}
-                          </td>
+              {receivables.customers.length === 0 ? (
+                <div className="ib-empty">No customers have outstanding balances.</div>
+              ) : (
+                <div className="ib-table-wrap">
+                  <table className="ib-receivables-table" aria-label="Customers with outstanding balances">
+                    <thead>
+                      <tr>
+                        <th scope="col">Customer</th>
+                        <th scope="col">Outstanding Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {receivables.customers.map(({ key, name, outstanding }) => (
+                        <tr key={key}>
+                          <td>{name}</td>
+                          <td className="ib-amt">{money(outstanding)}</td>
                         </tr>
-                      );
-                    }
-                  )}
-                </tbody>
-              </table>
-            </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
           )}
         </article>
 

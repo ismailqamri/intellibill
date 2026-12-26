@@ -1,9 +1,10 @@
 const Ledger = require("../models/Ledger");
+const { ledgerScope } = require("../services/purchaseLedgerScope");
 
 // Get All Ledger Entries
 exports.getLedgerEntries = async (req, res) => {
   try {
-    const entries = await Ledger.find().sort({ createdAt: -1 });
+    const entries = await Ledger.find(await ledgerScope(req.user.id)).sort({ createdAt: -1 });
 
     res.status(200).json({
       success: true,
@@ -21,7 +22,7 @@ exports.getLedgerEntries = async (req, res) => {
 // Ledger Summary
 exports.getLedgerSummary = async (req, res) => {
   try {
-    const entries = await Ledger.find();
+    const entries = await Ledger.find(await ledgerScope(req.user.id));
 
     let cash = 0;
     let upi = 0;
@@ -29,6 +30,7 @@ exports.getLedgerSummary = async (req, res) => {
     let card = 0;
 
     entries.forEach((entry) => {
+      if (entry.type === "ADJUSTMENT") return;
       const sign = entry.type === "CREDIT" ? 1 : -1;
 
       if (entry.paymentMethod === "cash") {
@@ -39,7 +41,7 @@ exports.getLedgerSummary = async (req, res) => {
         upi += sign * entry.amount;
       }
 
-      if (entry.paymentMethod === "bank") {
+      if (entry.paymentMethod === "bank" || entry.paymentMethod === "cheque") {
         bank += sign * entry.amount;
       }
 

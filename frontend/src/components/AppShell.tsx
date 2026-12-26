@@ -14,8 +14,10 @@ const publicPaths = new Set(["/login", "/signup"]);
 const navigation = [
   { label: "Dashboard", path: "/", icon: "dashboard" },
   { label: "Sales", path: "/sales", icon: "sales" },
+  { label: "Credit Bills", path: "/credit-bills", icon: "credit" },
   { label: "Purchases", path: "/purchases", icon: "purchases" },
   { label: "Inventory", path: "/inventory", icon: "inventory" },
+  { label: "Procurement", path: "/procurement", icon: "reports" },
   { label: "Customers", path: "/customers", icon: "customers" },
   { label: "Suppliers", path: "/suppliers", icon: "suppliers" },
   { label: "Accounting", path: "/accounting", icon: "accounting" },
@@ -49,6 +51,14 @@ function Icon({ name }: { name: string }) {
       return (
         <svg {...common}>
           <path d="M3 12h4l3-8 4 16 3-8h4" />
+        </svg>
+      );
+
+    case "credit":
+      return (
+        <svg {...common}>
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="M2 10h20M6 15h5" />
         </svg>
       );
 

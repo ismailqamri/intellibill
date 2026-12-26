@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { openInvoicePdf, PdfInvoice, PdfCompanySettings } from "@/lib/invoicePdf";
+import InvoicePaymentPanel from "@/components/invoice/InvoicePaymentPanel";
 import styles from "../../whatsapp/whatsapp.module.css";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
 type Delivery = {
@@ -80,13 +81,14 @@ export default function InvoiceDetailsPage() {
     async function download(delivery: Delivery) { await action(async () => { const response = await fetch(`${API_URL}/whatsapp-invoice-delivery/invoices/${id}/deliveries/${delivery._id}/pdf`, { headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` } }); if (!response.ok)
         throw new Error("PDF is not available for this delivery attempt."); const url = URL.createObjectURL(await response.blob()); const a = document.createElement("a"); a.href = url; a.download = delivery.filename || "Invoice.pdf"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000); }); }
     if (!data)
-        return <main className={styles.page}><h1>Invoice details</h1>{error ? <p role="alert">{error}</p> : <p>Loading saved invoice…</p>}<Link href="/sales">Back to sales</Link></main>;
+        return <main className={styles.page}><h1>Invoice details</h1><InvoicePaymentPanel invoiceId={id} />{error ? <p role="alert">{error}</p> : <p>Loading saved invoice…</p>}<Link href="/sales">Back to sales</Link></main>;
     const optedIn = data.consent?.optedIn && data.consent.numberMatches && !data.consent.optedOutAt;
     const duplicate = data.deliveries.some(d => d.mode === data.mode && d.outcome !== "skipped");
     return <main className={styles.page}>
   <header className={styles.header}><div><div className={styles.eyebrow}>SAVED GST INVOICE</div><h1>{data.invoice.invoiceNumber}</h1><p>{data.invoice.customer?.name || data.invoice.customerName || "Walk-in customer"}</p></div><Link href="/sales">Back to sales</Link></header>
   {error && <div className={styles.error} role="alert">{error}</div>}{notice && <div className={styles.notice} role="status">{notice}</div>}
-  <section className={styles.card}><h2>Invoice details</h2><div className={styles.metrics}><div><span>Grand total</span><strong>{money(data.invoice.grandTotal)}</strong></div><div><span>Paid</span><strong>{money(data.invoice.paidAmount)}</strong></div><div><span>Balance</span><strong>{money(data.invoice.balanceAmount)}</strong></div><div><span>Payment status</span><strong>{data.invoice.paymentStatus}</strong></div></div>
+  <InvoicePaymentPanel invoiceId={id} />
+  <section className={styles.card}><h2>Invoice items</h2>
    <div className={styles.tableWrap}><table><thead><tr><th>Item</th><th>HSN</th><th>Quantity</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{data.invoice.items?.map((item, index) => <tr key={index}><td>{item.productName}</td><td>{item.hsnCode}</td><td>{item.quantity}</td><td>{money(item.rate)}</td><td>{money(item.amount)}</td></tr>)}</tbody></table></div>
    <button disabled={!data.settings || busy} onClick={() => { try {
         if (data.settings)

@@ -5,6 +5,7 @@ const {
   getDashboard,
 } = require("../controllers/dashboardController");
 
-router.get("/", getDashboard);
+const { protect } = require("../middleware/authMiddleware");
+router.get("/", protect, getDashboard);
 
 module.exports = router;

@@ -1,3 +1,4 @@
+const { legacyPurchaseScope } = require("../services/legacyPurchaseScope");
 const Purchase = require("../models/Purchase");
 const Product = require("../models/Product");
 const Supplier = require("../models/Supplier");
@@ -6,7 +7,9 @@ const SupplierCredit = require("../models/SupplierCredit");
 const ocrService = require("../services/ocrService");
 const matchingService = require("../services/matchingService");
 
-const VALID_PAYMENT_METHODS = ["cash", "upi", "bank", "card"];
+const { settledPurchases } = require("../services/purchaseSettlement");
+const { recordPayment } = require("../services/purchasePaymentService");
+const VALID_PAYMENT_METHODS = ["cash", "upi", "bank", "card", "cheque"];
 
 const roundMoney = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
@@ -45,12 +48,10 @@ const validatePayment = (payment) => {
 
 exports.getPurchases = async (req, res) => {
   try {
-    const query = req.user?.id
-      ? { $or: [{ user: req.user.id }, { user: { $exists: false } }] }
-      : {};
-    const purchases = await Purchase.find(query)
-      .populate("supplier")
-      .sort({ createdAt: -1 });
+    const query = legacyPurchaseScope(req.user.id);
+    const purchases = await settledPurchases(await Purchase.find(query)
+      .populate({ path: "supplier", match: legacyPurchaseScope(req.user.id) })
+      .sort({ createdAt: -1 }).lean());
 
     res.status(200).json({
       success: true,
@@ -71,8 +72,8 @@ exports.getPurchases = async (req, res) => {
 
 exports.getPurchaseById = async (req, res) => {
   try {
-    const purchase = await Purchase.findById(req.params.id)
-      .populate("supplier");
+    const purchase = await Purchase.findOne({ _id: req.params.id, ...legacyPurchaseScope(req.user.id) })
+      .populate({ path: "supplier", match: legacyPurchaseScope(req.user.id) }).lean();
 
     if (!purchase) {
       return res.status(404).json({
@@ -83,7 +84,7 @@ exports.getPurchaseById = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      purchase,
+      purchase: (await settledPurchases([purchase]))[0],
     });
   } catch (error) {
     res.status(500).json({
@@ -99,94 +100,10 @@ exports.getPurchaseById = async (req, res) => {
 
 exports.addPayment = async (req, res) => {
   try {
-    const { amount, method, reference } = req.body;
-
-    const paymentAmount = Number(amount);
-
-    const validationError = validatePayment({
-      amount: paymentAmount,
-      method,
-      reference,
-    });
-
-    if (validationError) {
-      return res.status(400).json({
-        success: false,
-        message: validationError,
-      });
-    }
-
-    const purchase = await Purchase.findById(req.params.id);
-
-    if (!purchase) {
-      return res.status(404).json({
-        success: false,
-        message: "Purchase not found",
-      });
-    }
-
-    // Prevent payment on fully paid purchase
-    if (purchase.paymentStatus === "PAID") {
-      return res.status(400).json({
-        success: false,
-        message: "Purchase is already fully paid",
-      });
-    }
-
-    // Prevent overpayment
-    if (paymentAmount > purchase.balanceAmount) {
-      return res.status(400).json({
-        success: false,
-        message: `Only ₹${purchase.balanceAmount} is outstanding`,
-      });
-    }
-
-    // Add payment
-    purchase.payments.push({
-      amount: paymentAmount,
-      method,
-      reference: reference || "",
-    });
-
-    const newPaidAmount =
-      Number(purchase.paidAmount || 0) + paymentAmount;
-
-    const newBalanceAmount = Math.max(
-      0,
-      Number(purchase.grandTotal || 0) - newPaidAmount
-    );
-
-    // Ledger entry
-    await Ledger.create({
-      type: "DEBIT",
-      amount: paymentAmount,
-      paymentMethod: method,
-      source: "Purchase Payment",
-      sourceId: purchase._id,
-      description: `Payment for Purchase ${purchase.billNumber}`,
-    });
-
-    purchase.paidAmount = newPaidAmount;
-    purchase.balanceAmount = newBalanceAmount;
-
-    if (newBalanceAmount === 0) {
-      purchase.paymentStatus = "PAID";
-    } else {
-      purchase.paymentStatus = "PARTIAL";
-    }
-
-    await purchase.save();
-
-    res.status(200).json({
-      success: true,
-      message: "Payment added successfully",
-      purchase,
-    });
+    const result = await recordPayment(req.user.id, req.params.id, req.body);
+    res.status(200).json({ success: true, message: result.duplicate ? "Payment already recorded" : "Payment added successfully", ...result });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    res.status(error.status || 500).json({ success: false, message: error.status ? error.message : "Payment could not be recorded. Retry with the same request ID." });
   }
 };
 

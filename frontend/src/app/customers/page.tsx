@@ -1,5 +1,6 @@
 "use client";
 
+import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Customer = {
@@ -19,6 +20,7 @@ type CustomerSummary = {
   totalSales: number;
   totalPaid: number;
   totalOutstanding: number;
+  totalSettlementAdjustments: number;
 };
 
 type CustomerForm = {
@@ -119,7 +121,8 @@ export default function CustomersPage() {
   }
 
   useEffect(() => {
-    loadCustomers();
+    const timer = window.setTimeout(() => { void loadCustomers(); }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredCustomers = useMemo(() => {
@@ -378,6 +381,11 @@ export default function CustomersPage() {
       setSummaryLoading(false);
     }
   }
+
+  useInvoicePaymentRefresh(() => {
+    void loadCustomers();
+    if (selectedCustomer) void openCustomerDetails(selectedCustomer);
+  });
 
   return (
     <main className="customers-page">
@@ -837,8 +845,9 @@ export default function CustomersPage() {
                     </strong>
                   </div>
 
+                  {summary.totalSettlementAdjustments > 0 && <div><span>Settlement Adjustments · Non-cash</span><strong>{formatCurrency(summary.totalSettlementAdjustments)}</strong></div>}
                   <div>
-                    <span>Outstanding</span>
+                    <span>Outstanding Receivable</span>
                     <strong className="customers-outstanding">
                       {formatCurrency(summary.totalOutstanding)}
                     </strong>

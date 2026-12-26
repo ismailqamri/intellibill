@@ -1,7 +1,11 @@
+const { legacyPurchaseScope } = require("../services/legacyPurchaseScope");
 const Invoice = require("../models/Invoice");
 const Purchase = require("../models/Purchase");
 const Product = require("../models/Product");
 const Ledger = require("../models/Ledger");
+const Supplier = require("../models/Supplier");
+const { ledgerScope } = require("../services/purchaseLedgerScope");
+const { supplierPayables } = require("../services/supplierPayables");
 
 exports.getDashboard = async (req, res) => {
   try {
@@ -11,6 +15,7 @@ exports.getDashboard = async (req, res) => {
 
     // Today's Sales
     const todayInvoices = await Invoice.find({
+      user: req.user.id,
       createdAt: { $gte: startOfDay },
     });
 
@@ -21,6 +26,7 @@ exports.getDashboard = async (req, res) => {
 
     // Today's Purchases
     const todayPurchasesData = await Purchase.find({
+      ...legacyPurchaseScope(req.user.id),
       createdAt: { $gte: startOfDay },
     });
 
@@ -30,7 +36,7 @@ exports.getDashboard = async (req, res) => {
     );
 
     // Ledger Balances
-    const ledgerEntries = await Ledger.find();
+    const ledgerEntries = await Ledger.find(await ledgerScope(req.user.id));
 
     let cashBalance = 0;
     let upiBalance = 0;
@@ -38,6 +44,7 @@ exports.getDashboard = async (req, res) => {
     let cardBalance = 0;
 
     ledgerEntries.forEach((entry) => {
+      if (entry.type === "ADJUSTMENT") return;
       const sign = entry.type === "CREDIT" ? 1 : -1;
 
       if (entry.paymentMethod === "cash") {
@@ -48,7 +55,7 @@ exports.getDashboard = async (req, res) => {
         upiBalance += sign * entry.amount;
       }
 
-      if (entry.paymentMethod === "bank") {
+      if (entry.paymentMethod === "bank" || entry.paymentMethod === "cheque") {
         bankBalance += sign * entry.amount;
       }
 
@@ -58,7 +65,7 @@ exports.getDashboard = async (req, res) => {
     });
 
     // Customer Outstanding
-    const invoices = await Invoice.find();
+    const invoices = await Invoice.find({ user: req.user.id });
 
     const customerOutstanding = invoices.reduce(
       (sum, invoice) => sum + invoice.balanceAmount,
@@ -66,15 +73,13 @@ exports.getDashboard = async (req, res) => {
     );
 
     // Supplier Outstanding
-    const purchases = await Purchase.find();
-
-    const supplierOutstanding = purchases.reduce(
-      (sum, purchase) => sum + purchase.balanceAmount,
-      0
-    );
+    const suppliers = await Supplier.find(legacyPurchaseScope(req.user.id)).select("_id").lean();
+    const supplierSummaries = await Promise.all(suppliers.map(supplier => supplierPayables(req.user.id, supplier._id)));
+    const supplierOutstanding = supplierSummaries.reduce((sum, summary) => sum + (summary?.totalOutstanding || 0), 0);
 
     // Low Stock Products
     const lowStockProducts = await Product.countDocuments({
+      user: req.user.id,
       $expr: {
         $and: [
           { $gt: ["$stock", 0] },

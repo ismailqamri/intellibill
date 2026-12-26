@@ -1,5 +1,6 @@
+const { legacyPurchaseScope } = require("../services/legacyPurchaseScope");
 const Supplier = require("../models/Supplier");
-const Purchase = require("../models/Purchase");
+const { supplierPayables } = require("../services/supplierPayables");
 
 // Add Supplier
 exports.createSupplier = async (req, res) => {
@@ -25,9 +26,7 @@ exports.createSupplier = async (req, res) => {
 // Get All Suppliers
 exports.getSuppliers = async (req, res) => {
   try {
-    const query = req.user?.id
-      ? { $or: [{ user: req.user.id }, { user: { $exists: false } }] }
-      : {};
+    const query = legacyPurchaseScope(req.user.id);
     const suppliers = await Supplier.find(query).sort({
       createdAt: -1,
     });
@@ -48,7 +47,7 @@ exports.getSuppliers = async (req, res) => {
 // Get Single Supplier
 exports.getSupplierById = async (req, res) => {
   try {
-    const supplier = await Supplier.findById(req.params.id);
+    const supplier = await Supplier.findOne({ _id: req.params.id, ...legacyPurchaseScope(req.user.id) });
 
     if (!supplier) {
       return res.status(404).json({
@@ -72,9 +71,12 @@ exports.getSupplierById = async (req, res) => {
 // Update Supplier
 exports.updateSupplier = async (req, res) => {
   try {
-    const supplier = await Supplier.findByIdAndUpdate(
-      req.params.id,
-      req.body,
+    const updates = { ...req.body };
+    delete updates.user;
+    delete updates._id;
+    const supplier = await Supplier.findOneAndUpdate(
+      { _id: req.params.id, user: req.user.id },
+      updates,
       {
         new: true,
         runValidators: true,
@@ -103,7 +105,7 @@ exports.updateSupplier = async (req, res) => {
 // Delete Supplier
 exports.deleteSupplier = async (req, res) => {
   try {
-    const supplier = await Supplier.findByIdAndDelete(req.params.id);
+    const supplier = await Supplier.findOneAndDelete({ _id: req.params.id, user: req.user.id });
 
     if (!supplier) {
       return res.status(404).json({
@@ -127,34 +129,11 @@ exports.deleteSupplier = async (req, res) => {
 // Supplier Outstanding Summary
 exports.getSupplierSummary = async (req, res) => {
   try {
-    const supplierId = req.params.id;
-
-    const purchases = await Purchase.find({
-      supplier: supplierId,
-    });
-
-    let totalPurchases = 0;
-    let totalPaid = 0;
-    let totalOutstanding = 0;
-
-    purchases.forEach((purchase) => {
-      totalPurchases += Number(purchase.grandTotal || 0);
-      totalPaid += Number(purchase.paidAmount || 0);
-      totalOutstanding += Number(purchase.balanceAmount || 0);
-    });
-
-    res.status(200).json({
-      success: true,
-      supplierId,
-      totalBills: purchases.length,
-      totalPurchases,
-      totalPaid,
-      totalOutstanding,
-    });
+    const summary = await supplierPayables(req.user.id, req.params.id);
+    if (!summary) return res.status(404).json({ success: false, message: "Supplier not found" });
+    res.set("Cache-Control", "no-store");
+    res.status(200).json({ success: true, ...summary });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    res.status(500).json({ success: false, message: error.message });
   }
 };

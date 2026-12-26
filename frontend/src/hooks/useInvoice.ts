@@ -18,6 +18,8 @@ export type InvoiceProduct = {
   category?: string;
   price: number;
   stock: number;
+  stockRecorded?: boolean;
+  unit?: string;
   gstRate: number;
   hsnCode?: string;
   sku?: string;
