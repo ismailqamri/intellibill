@@ -6,6 +6,7 @@ const {
 } = require("../controllers/purchaseReturnController");
 
 const { protect } = require("../middleware/authMiddleware");
-router.post("/", protect, createPurchaseReturn);
+const { requirePermission } = require("../middleware/rbacMiddleware");
+router.post("/", protect, requirePermission("returns:purchases"), createPurchaseReturn);
 
 module.exports = router;

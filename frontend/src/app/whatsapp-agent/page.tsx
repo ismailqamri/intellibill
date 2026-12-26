@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import baseStyles from "../whatsapp/whatsapp.module.css";
 import styles from "./agent.module.css";
+import { useHasPermission } from "@/lib/usePermission";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
 
@@ -191,6 +192,7 @@ async function fetchAgentSnapshot(signal?: AbortSignal) {
 }
 
 export default function WhatsAppAgentPage() {
+  const canManageWhatsapp = useHasPermission("whatsapp:manage");
   const [agent, setAgent] = useState<AgentState | null>(null);
   const [settings, setSettings] = useState<AgentSettings>(defaultSettings);
   const [stats, setStats] = useState({ sentInvoicesCount: 0, sentRemindersCount: 0 });
@@ -379,60 +381,66 @@ export default function WhatsAppAgentPage() {
 
         {agent?.lastError && <p className={baseStyles.reason}>{agent.lastError}</p>}
 
-        <div className={styles.actionsRow}>
-          {!connected && (
-            <button
-              disabled={!!busy}
-              onClick={() =>
-                void runAction("connect", async () => {
-                  const res = await api<{ message: string }>("/connect", {
-                    method: "POST",
-                    body: "{}",
+        {canManageWhatsapp ? (
+          <div className={styles.actionsRow}>
+            {!connected && (
+              <button
+                disabled={!!busy}
+                onClick={() =>
+                  void runAction("connect", async () => {
+                    const res = await api<{ message: string }>("/connect", {
+                      method: "POST",
+                      body: "{}",
+                    });
+                    setNotice(res.message);
+                  })
+                }
+              >
+                <QrCode size={15} />{" "}
+                {agent?.status === "qr_ready" ? "QR Active — Scan Below" : "Connect WhatsApp (Free QR)"}
+              </button>
+            )}
+            {connected && (
+              <button
+                className={baseStyles.subtle}
+                disabled={!!busy}
+                onClick={() =>
+                  void runAction("disconnect", async () => {
+                    const res = await api<{ message: string }>("/disconnect", {
+                      method: "POST",
+                      body: "{}",
+                    });
+                    setNotice(res.message);
+                  })
+                }
+              >
+                <Unplug size={15} /> Disconnect (Keep Session)
+              </button>
+            )}
+            {(connected || agent?.hasSavedSession) && (
+              <button
+                className={baseStyles.subtle}
+                disabled={!!busy}
+                onClick={() => {
+                  if (!window.confirm("Unlink this WhatsApp device and clear local session?")) return;
+                  void runAction("logout", async () => {
+                    const res = await api<{ message: string }>("/logout", {
+                      method: "POST",
+                      body: "{}",
+                    });
+                    setNotice(res.message);
                   });
-                  setNotice(res.message);
-                })
-              }
-            >
-              <QrCode size={15} />{" "}
-              {agent?.status === "qr_ready" ? "QR Active — Scan Below" : "Connect WhatsApp (Free QR)"}
-            </button>
-          )}
-          {connected && (
-            <button
-              className={baseStyles.subtle}
-              disabled={!!busy}
-              onClick={() =>
-                void runAction("disconnect", async () => {
-                  const res = await api<{ message: string }>("/disconnect", {
-                    method: "POST",
-                    body: "{}",
-                  });
-                  setNotice(res.message);
-                })
-              }
-            >
-              <Unplug size={15} /> Disconnect (Keep Session)
-            </button>
-          )}
-          {(connected || agent?.hasSavedSession) && (
-            <button
-              className={baseStyles.subtle}
-              disabled={!!busy}
-              onClick={() => {
-                if (!window.confirm("Unlink this WhatsApp device and clear local session?")) return;
-                void runAction("logout", async () => {
-                  const res = await api<{ message: string }>("/logout", {
-                    method: "POST",
-                    body: "{}",
-                  });
-                  setNotice(res.message);
-                });
-              }}
-            >
-              <LogOut size={15} /> Unlink Device
-            </button>
-          )}
-        </div>
+                }}
+              >
+                <LogOut size={15} /> Unlink Device
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className={baseStyles.muted}>
+            Session linking, automation rules, and batch sweeps are managed by Administrators and Managers. You can preview and send individual GST invoices and payment reminders below.
+          </p>
+        )}
 
         {agent?.status === "qr_ready" && agent.qrDataUrl && (
           <div className={styles.qrWrap}>
@@ -455,6 +463,7 @@ export default function WhatsAppAgentPage() {
       </section>
 
       {/* Automation & Batch Sweep Settings */}
+      {canManageWhatsapp && (
       <section className={baseStyles.card} aria-label="Agent automation settings">
         <div className={baseStyles.sectionTitle}>
           <h2>
@@ -688,6 +697,7 @@ export default function WhatsAppAgentPage() {
           </div>
         )}
       </section>
+      )}
 
       {/* Preview Box */}
       {preview && (

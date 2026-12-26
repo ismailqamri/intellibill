@@ -7,8 +7,9 @@ const {
 } = require("../controllers/ledgerController");
 
 const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
 
-router.get("/", protect, getLedgerEntries);
-router.get("/summary", protect, getLedgerSummary);
+router.get("/", protect, requirePermission("accounting:read"), getLedgerEntries);
+router.get("/summary", protect, requirePermission("accounting:read"), getLedgerSummary);
 
 module.exports = router;

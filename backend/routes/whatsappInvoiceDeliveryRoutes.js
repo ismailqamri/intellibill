@@ -1,10 +1,11 @@
 const express = require("express");
 const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
 const { rateLimit } = require("../middleware/whatsappMiddleware");
 const { requireInvoiceDeliveryUser } = require("../middleware/whatsappInvoiceDeliveryMiddleware");
 const c = require("../controllers/whatsappInvoiceDeliveryController");
 const router = express.Router();
-router.use(protect, requireInvoiceDeliveryUser);
+router.use(protect, requireInvoiceDeliveryUser, requirePermission("whatsapp:send"));
 router.get("/invoices/:invoiceId", c.details);
 router.post("/invoices/:invoiceId/send", rateLimit(5), c.send);
 router.put("/invoices/:invoiceId/consent", rateLimit(), c.consent);

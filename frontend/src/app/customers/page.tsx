@@ -1,6 +1,7 @@
 "use client";
 
 import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
+import { useHasPermission } from "@/lib/usePermission";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Customer = {
@@ -72,6 +73,7 @@ function formatDate(value?: string) {
 }
 
 export default function CustomersPage() {
+  const canDeleteCustomer = useHasPermission("customers:delete");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -592,13 +594,15 @@ export default function CustomersPage() {
                           Edit
                         </button>
 
-                        <button
-                          className="customers-delete-btn"
-                          title="Delete customer"
-                          onClick={() => handleDelete(customer)}
-                        >
-                          Delete
-                        </button>
+                        {canDeleteCustomer && (
+                          <button
+                            className="customers-delete-btn"
+                            title="Delete customer"
+                            onClick={() => handleDelete(customer)}
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

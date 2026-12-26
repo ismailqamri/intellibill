@@ -7,6 +7,9 @@ const {
   getGSTSummary,
 } = require("../controllers/reports/gstReportController");
 
-router.get("/gst", getGSTSummary);
+const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
+
+router.get("/gst", protect, requirePermission("reports:read"), getGSTSummary);
 
 module.exports = router;

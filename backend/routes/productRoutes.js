@@ -10,15 +10,16 @@ const {
 } = require("../controllers/productController");
 
 const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
 
-router.post("/", protect, createProduct);
+router.post("/", protect, requirePermission("inventory:write"), createProduct);
 
-router.get("/", protect, getProducts);
+router.get("/", protect, requirePermission("inventory:read"), getProducts);
 
-router.get("/:id", protect, getProduct);
+router.get("/:id", protect, requirePermission("inventory:read"), getProduct);
 
-router.put("/:id", protect, updateProduct);
+router.put("/:id", protect, requirePermission("inventory:write"), updateProduct);
 
-router.delete("/:id", protect, deleteProduct);
+router.delete("/:id", protect, requirePermission("inventory:delete"), deleteProduct);
 
 module.exports = router;

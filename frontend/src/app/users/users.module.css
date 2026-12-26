@@ -1,0 +1,105 @@
+.roleBadge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border: 1px solid var(--ib-line);
+}
+
+.roleAdmin {
+  background: var(--ib-primary);
+  color: var(--ib-primary-ink);
+}
+
+.roleManager {
+  background: var(--ib-good-bg);
+  color: var(--ib-good);
+}
+
+.roleStaff {
+  background: var(--ib-bg);
+  color: var(--ib-ink-soft);
+}
+
+.statusActive {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--ib-good-bg);
+  color: var(--ib-good);
+  border: 1px solid var(--ib-line);
+}
+
+.statusDisabled {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--ib-bad-bg);
+  color: var(--ib-bad);
+  border: 1px solid var(--ib-line);
+}
+
+.createGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.createGrid label {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ib-ink-soft);
+}
+
+.actionsCell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.roleSelect {
+  max-width: 150px;
+}
+
+.matrixCheck {
+  font-weight: 700;
+  color: var(--ib-good);
+}
+
+.matrixDeny {
+  color: var(--ib-ink-soft);
+  opacity: 0.55;
+}
+
+.selfTag {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 12px;
+  background: var(--ib-bg);
+  color: var(--ib-ink-soft);
+  border: 1px solid var(--ib-line);
+}
+
+@media (max-width: 1000px) {
+  .createGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .createGrid {
+    grid-template-columns: 1fr;
+  }
+}

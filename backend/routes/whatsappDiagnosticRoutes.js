@@ -2,12 +2,13 @@ const express = require("express");
 const mongoose = require("mongoose");
 const User = require("../models/User");
 const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
 const { diagnosePhoneNumber } = require("../services/whatsappDiagnosticService");
 // No reminder middleware: diagnostics never initialize collections/indexes or start workers.
 function createDiagnosticRouter({ diagnose = diagnosePhoneNumber, userExists = id => User.exists({ _id: id }), env = process.env } = {}) {
     const router = express.Router();
     const buckets = new Map();
-    router.use(protect);
+    router.use(protect, requirePermission("whatsapp:diagnostic"));
     router.post("/phone-number", async (req, res) => {
         res.set("Cache-Control", "no-store");
         const owner = env.WHATSAPP_OWNER_ID;

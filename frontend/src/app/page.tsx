@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { summarizeReceivables, type HistoryInvoice } from "@/lib/salesHistory";
+import { useCanAccessRoute, useHasPermission } from "@/lib/usePermission";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -40,6 +41,8 @@ const money = (value: number) =>
 
 export default function DashboardPage() {
   const router = useRouter();
+  const canWriteInventory = useHasPermission("inventory:write");
+  const canAccessAccounting = useCanAccessRoute("/accounting");
 
   const [products, setProducts] = useState<Product[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -772,17 +775,18 @@ export default function DashboardPage() {
               </span>
 
               <span>
-                <b>Add product</b>
+                <b>{canWriteInventory ? "Add product" : "View inventory"}</b>
                 <small>
-                  Add an item to
-                  inventory
+                  {canWriteInventory
+                    ? "Add an item to inventory"
+                    : "Check stock & MRP"}
                 </small>
               </span>
             </button>
 
             <button
               onClick={() =>
-                router.push("/accounting")
+                router.push(canAccessAccounting ? "/accounting" : "/credit-bills")
               }
             >
               <span className="ib-qa-icon red">

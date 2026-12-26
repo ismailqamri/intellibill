@@ -9,12 +9,13 @@ const {
 } = require("../controllers/invoiceController");
 
 const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
 router.use(protect);
-router.post("/", createInvoice);
+router.post("/", requirePermission("sales:create"), createInvoice);
 
-router.get("/", getInvoices);
-router.get("/:id", getInvoiceById);
+router.get("/", requirePermission("sales:read"), getInvoices);
+router.get("/:id", requirePermission("sales:read"), getInvoiceById);
 
-router.post("/:id/payment", addInvoicePayment);
+router.post("/:id/payment", requirePermission("sales:payment"), addInvoicePayment);
 
 module.exports = router;

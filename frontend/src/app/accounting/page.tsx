@@ -5,6 +5,7 @@ import { fetchExpenses } from "@/lib/expenseApi";
 import { expensePaymentMethods as paymentMethods, type Expense } from "@/lib/expenses";
 import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
 import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
+import { useHasPermission } from "@/lib/usePermission";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type BalanceData = {
@@ -100,6 +101,7 @@ async function apiRequest<T>(
 }
 
 export default function AccountingPage() {
+  const canEditOpeningBalance = useHasPermission("accounting:opening_balance");
   const [balances, setBalances] = useState<BalanceData>({
     cash: 0,
     upi: 0,
@@ -311,13 +313,15 @@ export default function AccountingPage() {
         </div>
 
         <div className="accounting-hero-actions">
-          <button
-            type="button"
-            className="accounting-btn accounting-btn-secondary"
-            onClick={() => setShowOpeningModal(true)}
-          >
-            Opening Balance
-          </button>
+          {canEditOpeningBalance && (
+            <button
+              type="button"
+              className="accounting-btn accounting-btn-secondary"
+              onClick={() => setShowOpeningModal(true)}
+            >
+              Opening Balance
+            </button>
+          )}
 
           <button
             type="button"

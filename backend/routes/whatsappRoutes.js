@@ -1,17 +1,18 @@
 const express = require("express");
 const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
 const { requireWhatsAppUser, rateLimit } = require("../middleware/whatsappMiddleware");
 const c = require("../controllers/whatsappController");
 const router = express.Router();
 router.use(protect, requireWhatsAppUser);
-router.get("/status", c.status);
-router.post("/connection-check", rateLimit(2), c.checkConnection);
-router.get("/settings", c.getSettings);
-router.put("/settings", rateLimit(), c.saveSettings);
-router.get("/invoices", c.invoices);
-router.get("/history", c.history);
-router.put("/customers/:customerId/consent", rateLimit(), c.consent);
-router.post("/invoices/:invoiceId/remind", rateLimit(5), c.sendReminder);
+router.get("/status", requirePermission("whatsapp:send"), c.status);
+router.post("/connection-check", requirePermission("whatsapp:manage"), rateLimit(2), c.checkConnection);
+router.get("/settings", requirePermission("whatsapp:send"), c.getSettings);
+router.put("/settings", requirePermission("whatsapp:manage"), rateLimit(), c.saveSettings);
+router.get("/invoices", requirePermission("whatsapp:send"), c.invoices);
+router.get("/history", requirePermission("whatsapp:send"), c.history);
+router.put("/customers/:customerId/consent", requirePermission("whatsapp:send"), rateLimit(), c.consent);
+router.post("/invoices/:invoiceId/remind", requirePermission("whatsapp:send"), rateLimit(5), c.sendReminder);
 // Mounted before the global JSON parser: signatures cover the exact received bytes.
 const webhookRouter = express.Router();
 webhookRouter.get("/", c.verifyWebhook);

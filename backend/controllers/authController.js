@@ -1,3 +1,20 @@
+const User = require("../models/User");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const { normalizeRole, getPermissionsForRole } = require("../config/rbac");
+
+function formatAuthUser(user) {
+  const role = normalizeRole(user.role) || "staff";
+  return {
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    role,
+    isActive: user.isActive !== false,
+    permissions: getPermissionsForRole(role),
+  };
+}
+
 exports.getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -9,14 +26,17 @@ exports.getMe = async (req, res) => {
       });
     }
 
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        code: "ACCOUNT_DISABLED",
+        message: "Your account has been deactivated. Contact an administrator.",
+      });
+    }
+
     res.json({
       success: true,
-      user: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: formatAuthUser(user),
     });
   } catch (error) {
     res.status(500).json({
@@ -25,14 +45,14 @@ exports.getMe = async (req, res) => {
     });
   }
 };
-const User = require("../models/User");
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
 
 // Register User
+// Public signup never trusts a client-supplied role:
+// The very first account in an empty database becomes "admin";
+// subsequent public signups safely default to "staff" until promoted by an admin.
 exports.register = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body || {};
     const trimmedName = String(name || "").trim();
     const normalizedEmail = String(email || "").trim().toLowerCase();
 
@@ -59,31 +79,24 @@ exports.register = async (req, res) => {
       });
     }
 
+    const existingCount = await User.countDocuments({});
+    const assignedRole = existingCount === 0 ? "admin" : "staff";
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
-  name: trimmedName,
-  email: normalizedEmail,
-  password: hashedPassword,
-});
+      name: trimmedName,
+      email: normalizedEmail,
+      password: hashedPassword,
+      role: assignedRole,
+      isActive: true,
+    });
 
-const userResponse = {
-  _id: user._id,
-  name: user.name,
-  email: user.email,
-  role: user.role,
-};
-
-res.status(201).json({
-  success: true,
-  message: "User registered successfully",
-  user: {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-  },
-});
+    res.status(201).json({
+      success: true,
+      message: "User registered successfully",
+      user: formatAuthUser(user),
+    });
   } catch (error) {
     if (error.code === 11000) {
       return res.status(400).json({
@@ -102,7 +115,7 @@ res.status(201).json({
 // Login User
 exports.login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
     const normalizedEmail = String(email || "").trim().toLowerCase();
 
     const user = await User.findOne({ email: normalizedEmail }).select("+password");
@@ -111,6 +124,14 @@ exports.login = async (req, res) => {
       return res.status(401).json({
         success: false,
         message: "Invalid credentials",
+      });
+    }
+
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        code: "ACCOUNT_DISABLED",
+        message: "Your account has been deactivated. Contact an administrator.",
       });
     }
 
@@ -123,22 +144,18 @@ exports.login = async (req, res) => {
       });
     }
 
+    const role = normalizeRole(user.role) || "staff";
     const token = jwt.sign(
-      { id: user._id },
+      { id: user._id, role },
       process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
 
     res.json({
-  success: true,
-  token,
-  user: {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-  },
-});
+      success: true,
+      token,
+      user: formatAuthUser(user),
+    });
   } catch (error) {
     res.status(500).json({
       success: false,

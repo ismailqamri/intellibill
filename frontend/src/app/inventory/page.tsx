@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { purchaseUnits } from "@/lib/purchaseMath.mjs";
+import { useHasPermission } from "@/lib/usePermission";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
@@ -69,6 +70,8 @@ function getProduct(data: any): Product | null {
 
 export default function InventoryPage() {
   const router = useRouter();
+  const canWriteInventory = useHasPermission("inventory:write");
+  const canDeleteInventory = useHasPermission("inventory:delete");
 
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
@@ -438,12 +441,14 @@ export default function InventoryPage() {
               ↻ Refresh
             </button>
 
-            <button
-              className="inventory-primary-button"
-              onClick={openAddForm}
-            >
-              + Add Product
-            </button>
+            {canWriteInventory && (
+              <button
+                className="inventory-primary-button"
+                onClick={openAddForm}
+              >
+                + Add Product
+              </button>
+            )}
           </div>
         </div>
 
@@ -709,7 +714,7 @@ export default function InventoryPage() {
                   : "Try changing your search or filters."}
               </p>
 
-              {products.length === 0 && (
+              {products.length === 0 && canWriteInventory && (
                 <button
                   className="inventory-primary-button"
                   onClick={openAddForm}
@@ -731,7 +736,7 @@ export default function InventoryPage() {
                     <th>Reorder</th>
                     <th>Status</th>
                     <th>HSN</th>
-                    <th>Actions</th>
+                    {(canWriteInventory || canDeleteInventory) && <th>Actions</th>}
                   </tr>
                 </thead>
 
@@ -780,28 +785,34 @@ export default function InventoryPage() {
 
                         <td>{product.hsnCode || "—"}</td>
 
-                        <td>
-                          <div className="inventory-actions">
-                            <button
-                              type="button"
-                              className="inventory-edit-button"
-                              onClick={() => openEditForm(product)}
-                            >
-                              Edit
-                            </button>
+                        {(canWriteInventory || canDeleteInventory) && (
+                          <td>
+                            <div className="inventory-actions">
+                              {canWriteInventory && (
+                                <button
+                                  type="button"
+                                  className="inventory-edit-button"
+                                  onClick={() => openEditForm(product)}
+                                >
+                                  Edit
+                                </button>
+                              )}
 
-                            <button
-                              type="button"
-                              className="inventory-delete-button"
-                              onClick={() => deleteProduct(product)}
-                              disabled={deletingId === product._id}
-                            >
-                              {deletingId === product._id
-                                ? "..."
-                                : "Delete"}
-                            </button>
-                          </div>
-                        </td>
+                              {canDeleteInventory && (
+                                <button
+                                  type="button"
+                                  className="inventory-delete-button"
+                                  onClick={() => deleteProduct(product)}
+                                  disabled={deletingId === product._id}
+                                >
+                                  {deletingId === product._id
+                                    ? "..."
+                                    : "Delete"}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

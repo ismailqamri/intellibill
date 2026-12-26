@@ -2,6 +2,7 @@
 
 import { parseSupplierList } from "@/lib/supplierResponses";
 import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
+import { useHasPermission } from "@/lib/usePermission";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Supplier = {
@@ -82,6 +83,8 @@ async function apiRequest(
 }
 
 export default function SuppliersPage() {
+  const canWriteSupplier = useHasPermission("suppliers:write");
+  const canDeleteSupplier = useHasPermission("suppliers:delete");
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [outstandingMap, setOutstandingMap] = useState<
     Record<string, number>
@@ -365,14 +368,16 @@ export default function SuppliersPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            className="customers-primary-btn"
-            onClick={openAddForm}
-          >
-            <span>＋</span>
-            Add Supplier
-          </button>
+          {canWriteSupplier && (
+            <button
+              type="button"
+              className="customers-primary-btn"
+              onClick={openAddForm}
+            >
+              <span>＋</span>
+              Add Supplier
+            </button>
+          )}
         </div>
 
         {error && (
@@ -464,7 +469,7 @@ export default function SuppliersPage() {
                   : "Add your first supplier to start managing purchases."}
               </p>
 
-              {!search && (
+              {!search && canWriteSupplier && (
                 <button
                   type="button"
                   className="customers-secondary-btn"
@@ -586,27 +591,31 @@ export default function SuppliersPage() {
                               View
                             </button>
 
-                            <button
-                              type="button"
-                              className="customers-action-btn"
-                              title="Edit"
-                              onClick={() =>
-                                openEditForm(supplier)
-                              }
-                            >
-                              Edit
-                            </button>
+                            {canWriteSupplier && (
+                              <button
+                                type="button"
+                                className="customers-action-btn"
+                                title="Edit"
+                                onClick={() =>
+                                  openEditForm(supplier)
+                                }
+                              >
+                                Edit
+                              </button>
+                            )}
 
-                            <button
-                              type="button"
-                              className="customers-action-btn customers-action-danger"
-                              title="Delete"
-                              onClick={() =>
-                                handleDelete(supplier)
-                              }
-                            >
-                              Delete
-                            </button>
+                            {canDeleteSupplier && (
+                              <button
+                                type="button"
+                                className="customers-action-btn customers-action-danger"
+                                title="Delete"
+                                onClick={() =>
+                                  handleDelete(supplier)
+                                }
+                              >
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
