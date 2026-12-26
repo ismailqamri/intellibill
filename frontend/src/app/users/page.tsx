@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { RefreshCw, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
 import { getStoredUser } from "@/lib/auth";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, type UserRole } from "@/lib/rbac";
 import baseStyles from "../whatsapp/whatsapp.module.css";
@@ -88,6 +88,8 @@ export default function UsersAndRolesPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("staff");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [modalError, setModalError] = useState("");
 
   const currentUserId = useMemo(() => {
     if (typeof window === "undefined") return "";
@@ -139,19 +141,57 @@ export default function UsersAndRolesPage() {
     }
   }
 
+  const openAddModal = useCallback(() => {
+    setName("");
+    setEmail("");
+    setPassword("");
+    setRole("staff");
+    setModalError("");
+    setError("");
+    setShowAddModal(true);
+  }, []);
+
+  const closeAddModal = useCallback(() => {
+    if (busy === "create-user") return;
+    setShowAddModal(false);
+    setModalError("");
+  }, [busy]);
+
+  useEffect(() => {
+    if (!showAddModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeAddModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAddModal, closeAddModal]);
+
   async function handleCreateUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await runAction("create-user", async () => {
+    if (busy) return;
+    setBusy("create-user");
+    setModalError("");
+    setError("");
+    setNotice("");
+    try {
       const res = await api<{ message: string }>("/", {
         method: "POST",
         body: JSON.stringify({ name, email, password, role }),
       });
+      await reload();
       setName("");
       setEmail("");
       setPassword("");
       setRole("staff");
+      setShowAddModal(false);
       setNotice(res.message);
-    });
+    } catch (e: unknown) {
+      setModalError(e instanceof Error ? e.message : "Could not create user account.");
+    } finally {
+      setBusy("");
+    }
   }
 
   const counts = useMemo(() => {
@@ -194,9 +234,19 @@ export default function UsersAndRolesPage() {
             IntelliBill APIs and pages.
           </p>
         </div>
-        <button disabled={!!busy} onClick={() => void runAction("refresh", async () => {})}>
-          <RefreshCw size={16} /> Refresh
-        </button>
+        <div className={styles.headerActions}>
+          <button
+            type="button"
+            className={baseStyles.subtle}
+            disabled={!!busy}
+            onClick={() => void runAction("refresh", async () => {})}
+          >
+            <RefreshCw size={16} /> Refresh
+          </button>
+          <button type="button" disabled={!!busy} onClick={openAddModal}>
+            <UserPlus size={16} /> Add User
+          </button>
+        </div>
       </header>
 
       {error && (
@@ -230,67 +280,6 @@ export default function UsersAndRolesPage() {
             <strong>{counts.staff}</strong>
           </div>
         </div>
-      </section>
-
-      {/* Add User Form */}
-      <section className={baseStyles.card} aria-label="Create team member">
-        <h2>
-          <UserPlus size={19} /> Add Team Member
-        </h2>
-        <p className={baseStyles.muted}>{ROLE_DESCRIPTIONS[role]}</p>
-        <form onSubmit={handleCreateUser}>
-          <div className={styles.createGrid}>
-            <label>
-              Full name
-              <input
-                required
-                maxLength={120}
-                placeholder="e.g. Ayesha Khan"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label>
-              Email address
-              <input
-                type="email"
-                required
-                placeholder="name@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </label>
-            <label>
-              Password (min 6 chars)
-              <input
-                type="password"
-                required
-                minLength={6}
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-            <label>
-              Role
-              <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className={baseStyles.formFooter}>
-            <span className={baseStyles.muted}>
-              Role changes and account deactivations take effect immediately on the next API request.
-            </span>
-            <button type="submit" disabled={!!busy}>
-              <UserPlus size={15} /> {busy === "create-user" ? "Creating…" : "Create User"}
-            </button>
-          </div>
-        </form>
       </section>
 
       {/* Team Members Table */}
@@ -457,6 +446,115 @@ export default function UsersAndRolesPage() {
           </table>
         </div>
       </section>
+      {/* Add User Modal */}
+      {showAddModal && (
+        <div
+          className={styles.modalBackdrop}
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeAddModal();
+            }
+          }}
+        >
+          <div
+            className={styles.modalCard}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-user-modal-title"
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h2 id="add-user-modal-title">
+                  <UserPlus size={19} /> Add Team Member
+                </h2>
+                <p className={baseStyles.muted}>{ROLE_DESCRIPTIONS[role]}</p>
+              </div>
+              <button
+                type="button"
+                className={styles.modalClose}
+                aria-label="Close modal"
+                disabled={busy === "create-user"}
+                onClick={closeAddModal}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className={baseStyles.error} role="alert">
+                {modalError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateUser} className={styles.modalForm}>
+              <div className={styles.createGrid}>
+                <label>
+                  Full name
+                  <input
+                    required
+                    autoFocus
+                    maxLength={120}
+                    placeholder="e.g. Ayesha Khan"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Email address
+                  <input
+                    type="email"
+                    required
+                    placeholder="name@company.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Password (min 6 chars)
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Role
+                  <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABELS[r]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <p className={baseStyles.muted}>
+                Role changes and account deactivations take effect immediately on the next API
+                request.
+              </p>
+
+              <div className={styles.modalFooter}>
+                <button
+                  type="button"
+                  className={baseStyles.subtle}
+                  disabled={busy === "create-user"}
+                  onClick={closeAddModal}
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={!!busy}>
+                  <UserPlus size={15} /> {busy === "create-user" ? "Creating…" : "Create User"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

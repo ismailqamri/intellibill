@@ -47,9 +47,16 @@
   border: 1px solid var(--ib-line);
 }
 
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .createGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -58,6 +65,81 @@
   gap: 8px;
   font-size: 12px;
   color: var(--ib-ink-soft);
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modalCard {
+  width: 100%;
+  max-width: 580px;
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  border: 1px solid var(--ib-line);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.25);
+  display: grid;
+  gap: 16px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.modalHeader h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.modalClose {
+  background: transparent;
+  color: var(--ib-ink-soft);
+  border: 1px solid var(--ib-line);
+  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.modalClose:hover:not(:disabled) {
+  background: var(--ib-bg);
+  color: var(--ib-ink);
+}
+
+.modalForm {
+  display: grid;
+  gap: 16px;
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ib-line);
 }
 
 .actionsCell {
@@ -92,14 +174,12 @@
   border: 1px solid var(--ib-line);
 }
 
-@media (max-width: 1000px) {
-  .createGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 600px) {
   .createGrid {
     grid-template-columns: 1fr;
+  }
+
+  .modalCard {
+    padding: 18px;
   }
 }
