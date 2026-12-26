@@ -476,6 +476,18 @@ exports.createInvoice = async (req, res) => {
       invoiceDelivery = { queued: false, code: "DELIVERY_QUEUE_UNAVAILABLE" };
     }
 
+    // Fire-and-forget direct WhatsApp Agent PDF delivery when enabled and session is connected.
+    try {
+      const agentSession = require("../services/whatsappAgentSession");
+      if (agentSession.getStatus(String(req.user.id)).connected) {
+        void require("../services/whatsappAgentService")
+          .maybeAutoSendInvoiceOnSale(String(req.user.id), String(invoice._id))
+          .catch(() => {});
+      }
+    } catch {
+      // Never affect invoice creation response
+    }
+
     res.status(201).json({
       success: true,
       invoiceDelivery,

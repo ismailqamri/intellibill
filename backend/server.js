@@ -39,6 +39,7 @@ app.use(express.json());
 app.use("/api/procurement", require("./procurement/routes").router);
 app.use("/api/whatsapp-diagnostic", require("./routes/whatsappDiagnosticRoutes").router);
 app.use("/api/whatsapp-invoice-delivery", invoiceDelivery.router);
+app.use("/api/whatsapp-agent", require("./routes/whatsappAgentRoutes").router);
 app.use("/api/whatsapp", whatsapp.router);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
@@ -87,3 +88,16 @@ databaseReady.then(async () => {
   await require("./middleware/whatsappInvoiceDeliveryMiddleware").initializeInvoiceDelivery();
   require("./services/whatsappInvoiceDeliveryWorker").startInvoiceDeliveryWorker();
 }).catch(() => console.error("Invoice delivery worker could not initialize."));
+
+// Free Direct WhatsApp Web Agent: live receipt sync, optional saved-session restore, and weekly reminder agent.
+databaseReady.then(async () => {
+  await require("./middleware/whatsappMiddleware").initializeWhatsApp();
+  await require("./middleware/whatsappInvoiceDeliveryMiddleware").initializeInvoiceDelivery();
+  const agentSession = require("./services/whatsappAgentSession");
+  const agentService = require("./services/whatsappAgentService");
+  agentSession.onReceipt((receipt) => agentService.applyDeliveryReceipt(receipt));
+  if (process.env.WHATSAPP_AGENT_AUTO_RESTORE !== "false") {
+    await agentSession.restoreSavedSessions();
+  }
+  require("./services/whatsappAgentScheduler").startWhatsAppAgentScheduler();
+}).catch(() => console.error("WhatsApp Agent could not initialize."));

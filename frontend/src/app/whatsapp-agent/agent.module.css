@@ -1,0 +1,130 @@
+.qrWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px dashed var(--ib-line);
+  border-radius: 14px;
+  background: var(--ib-bg);
+}
+
+.qrImage {
+  width: 220px;
+  height: 220px;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 10px;
+  border: 1px solid var(--ib-line);
+  flex-shrink: 0;
+}
+
+.qrSteps {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--ib-ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tabBtn {
+  background: transparent !important;
+  color: var(--ib-ink) !important;
+}
+
+.tabActive {
+  background: var(--ib-primary) !important;
+  color: var(--ib-primary-ink) !important;
+}
+
+.pillWarn {
+  display: inline-block;
+  background: var(--ib-bad-bg);
+  color: var(--ib-bad);
+  border: 1px solid var(--ib-line);
+  border-radius: 20px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pillGood {
+  display: inline-block;
+  background: var(--ib-good-bg);
+  color: var(--ib-good);
+  border: 1px solid var(--ib-line);
+  border-radius: 20px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pillNeutral {
+  display: inline-block;
+  background: var(--ib-bg);
+  color: var(--ib-ink-soft);
+  border: 1px solid var(--ib-line);
+  border-radius: 20px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.toggleGroup {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.previewBox {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ib-line);
+  background: var(--ib-bg);
+}
+
+.previewText {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 10px 0 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--ib-surface);
+  border: 1px solid var(--ib-line);
+  color: var(--ib-ink);
+}
+
+.waLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ib-line);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.waLink:hover {
+  border-color: var(--ib-accent);
+}

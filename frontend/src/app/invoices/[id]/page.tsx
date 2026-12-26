@@ -52,6 +52,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
         throw new Error(body.message || "Invoice delivery request failed.");
     return body;
 }
+type AgentQuickStatus = {
+    connected: boolean;
+    status: string;
+    phoneNumber: string | null;
+};
+async function agentRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const response = await fetch(`${API_URL}/whatsapp-agent${path}`, { ...options, headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token") || ""}`, ...options.headers }, cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok)
+        throw new Error(body.message || "WhatsApp Agent request failed.");
+    return body;
+}
 const money = (n?: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(n || 0);
 export default function InvoiceDetailsPage() {
     const { id } = useParams<{
@@ -59,8 +71,28 @@ export default function InvoiceDetailsPage() {
     }>();
     const [data, setData] = useState<Details | null>(null), [error, setError] = useState(""), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
     const [consentSource, setConsentSource] = useState(""), [confirmed, setConfirmed] = useState(false);
-    const refresh = useCallback(async () => setData(await request<Details>(`/invoices/${id}`)), [id]);
-    useEffect(() => { const c = new AbortController(); void request<Details>(`/invoices/${id}`, { signal: c.signal }).then(setData).catch((e: unknown) => { if (!c.signal.aborted)
+    const [agentStatus, setAgentStatus] = useState<AgentQuickStatus | null>(null);
+    const [waMeUrl, setWaMeUrl] = useState<string | null>(null);
+    const refresh = useCallback(async () => {
+        const [details, statusRes, previewRes] = await Promise.all([
+            request<Details>(`/invoices/${id}`),
+            agentRequest<{ agent: AgentQuickStatus }>("/status").catch(() => null),
+            agentRequest<{ preview: { waMeUrl: string | null } }>(`/invoices/${id}/preview?type=invoice`).catch(() => null),
+        ]);
+        setData(details);
+        if (statusRes?.agent) setAgentStatus(statusRes.agent);
+        if (previewRes?.preview) setWaMeUrl(previewRes.preview.waMeUrl);
+    }, [id]);
+    useEffect(() => { const c = new AbortController(); void Promise.all([
+        request<Details>(`/invoices/${id}`, { signal: c.signal }),
+        agentRequest<{ agent: AgentQuickStatus }>("/status", { signal: c.signal }).catch(() => null),
+        agentRequest<{ preview: { waMeUrl: string | null } }>(`/invoices/${id}/preview?type=invoice`, { signal: c.signal }).catch(() => null),
+    ]).then(([details, statusRes, previewRes]) => {
+        if (c.signal.aborted) return;
+        setData(details);
+        if (statusRes?.agent) setAgentStatus(statusRes.agent);
+        if (previewRes?.preview) setWaMeUrl(previewRes.preview.waMeUrl);
+    }).catch((e: unknown) => { if (!c.signal.aborted)
         setError(e instanceof Error ? e.message : "Could not load invoice."); }); return () => c.abort(); }, [id]);
     const pending = !!data?.deliveries.some(d => d.outcome === "pending");
     useEffect(() => { if (!pending)
@@ -97,6 +129,28 @@ export default function InvoiceDetailsPage() {
     catch (e) {
         setError(e instanceof Error ? e.message : "PDF failed.");
     } }}>Open GST invoice PDF</button>
+  </section>
+  <section className={styles.card}><div className={styles.sectionTitle}><h2>Direct WhatsApp Agent (₹0 API Cost)</h2><span className={styles.badge}>{agentStatus?.connected ? `Connected (+${agentStatus.phoneNumber || ""})` : "Not connected"}</span></div>
+   <p>Send the actual generated GST Invoice PDF or a payment reminder directly from your linked WhatsApp device—no Meta Cloud API charges.</p>
+   <div className={styles.formFooter}>
+    <button disabled={busy || !agentStatus?.connected} onClick={() => {
+        const alreadySentByAgent = data.deliveries.some(d => d.mode === "agent" && d.outcome === "accepted");
+        if (alreadySentByAgent && !window.confirm(`Resend GST Invoice PDF ${data.invoice.invoiceNumber} via WhatsApp Agent?`)) return;
+        void action(async () => {
+            const res = await agentRequest<{ message: string }>(`/invoices/${id}/send-invoice`, { method: "POST", body: JSON.stringify({ allowResend: alreadySentByAgent }) });
+            setNotice(res.message);
+        });
+    }}>{busy ? "Sending…" : "Send GST PDF via Agent"}</button>
+    {(data.invoice.balanceAmount || 0) > 0 && data.invoice.paymentStatus !== "PAID" && <button className={styles.subtle} disabled={busy || !agentStatus?.connected} onClick={() => {
+        if (!window.confirm(`Send payment reminder for ${data.invoice.invoiceNumber} via WhatsApp Agent?`)) return;
+        void action(async () => {
+            const res = await agentRequest<{ message: string }>(`/invoices/${id}/send-reminder`, { method: "POST", body: JSON.stringify({ ignoreBusinessHours: true }) });
+            setNotice(res.message);
+        });
+    }}>Send Reminder via Agent</button>}
+    {waMeUrl && <a href={waMeUrl} target="_blank" rel="noreferrer" className={styles.badge}>Open in WhatsApp (wa.me fallback)</a>}
+    {!agentStatus?.connected && <Link href="/whatsapp-agent">Connect WhatsApp QR →</Link>}
+   </div>
   </section>
   <section className={styles.card}><div className={styles.sectionTitle}><h2>WhatsApp Invoice Delivery</h2><span className={styles.badge}>{data.mode}</span></div>
    <p>This is separate from payment reminders. Invoice PDFs can be delivered even when paid in full. Dry runs generate the actual PDF locally and never upload or send it to Meta.</p>

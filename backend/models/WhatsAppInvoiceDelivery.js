@@ -3,7 +3,7 @@ const schema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     invoice: { type: mongoose.Schema.Types.ObjectId, ref: "Invoice", required: true },
     customer: { type: mongoose.Schema.Types.ObjectId, ref: "Customer" }, invoiceNumber: String,
-    recipient: String, mode: { type: String, enum: ["dry-run", "test", "production", "disabled"], required: true },
+    recipient: String, mode: { type: String, enum: ["dry-run", "test", "production", "disabled", "agent"], required: true },
     source: { type: String, enum: ["automatic", "manual"], required: true },
     status: { type: String, enum: ["queued", "sent", "delivered", "read", "failed"], default: "queued" },
     outcome: { type: String, enum: ["pending", "simulated", "accepted", "skipped", "failed", "uncertain"], default: "pending" },

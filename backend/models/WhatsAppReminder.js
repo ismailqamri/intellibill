@@ -12,7 +12,7 @@ const schema = new mongoose.Schema({
     messageId: String,
     phoneNumberId: String,
     businessAccountId: String,
-    mode: { type: String, enum: ["dry-run", "test", "production", "disabled"], required: true },
+    mode: { type: String, enum: ["dry-run", "test", "production", "disabled", "agent"], required: true },
     source: { type: String, enum: ["manual", "weekly"], required: true },
     status: { type: String, enum: ["queued", "sent", "delivered", "read", "failed"], default: "queued" },
     outcome: { type: String, enum: ["pending", "simulated", "accepted", "skipped", "failed", "uncertain"], default: "pending" },

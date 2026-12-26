@@ -9,5 +9,7 @@ const schema = new mongoose.Schema({
     reminderTime: { type: String, default: "10:00" },
     businessStart: { type: String, default: "09:00" },
     businessEnd: { type: String, default: "18:00" },
+    agentAutoSendInvoices: { type: Boolean, default: false },
+    agentWeeklyEnabled: { type: Boolean, default: false },
 }, { timestamps: true });
 module.exports = mongoose.model("WhatsAppSettings", schema);
