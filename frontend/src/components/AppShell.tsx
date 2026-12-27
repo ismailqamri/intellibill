@@ -41,6 +41,7 @@ const navigation = [
   { label: "Accounting", path: "/accounting", icon: "accounting" },
   { label: "Sales Prediction", path: "/sales-prediction", icon: "trending" },
   { label: "Reports", path: "/reports", icon: "reports" },
+  { label: "GST", path: "/gst", icon: "credit" },
   { label: "WhatsApp Agent", path: "/whatsapp-agent", icon: "whatsapp" },
   { label: "Users & Roles", path: "/users", icon: "shield" },
   { label: "Company Profile", path: "/settings", icon: "company" },

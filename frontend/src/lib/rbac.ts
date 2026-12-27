@@ -106,6 +106,7 @@ export const ROUTE_REQUIRED_PERMISSION: ReadonlyArray<{
   { prefix: "/accounting", permission: "accounting:read" },
   { prefix: "/sales-prediction", permission: "reports:read" },
   { prefix: "/reports", permission: "reports:read" },
+  { prefix: "/gst", permission: "reports:read" },
   { prefix: "/expenses", permission: "expenses:read" },
   { prefix: "/whatsapp-agent", permission: "whatsapp:send" },
   { prefix: "/whatsapp", permission: "whatsapp:send" },

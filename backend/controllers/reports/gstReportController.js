@@ -7,8 +7,9 @@ exports.getGSTSummary = async (req, res) => {
   try {
     const { from, to } = req.query;
 
-    const invoiceFilter = {};
-    const purchaseFilter = {};
+    if (!req.user?.id) return res.status(401).json({ message: "Account required." });
+    const invoiceFilter = { user: req.user.id, status: { $ne: "CANCELLED" }, cancelledAt: null };
+    const purchaseFilter = { user: req.user.id };
 
     // Date Filter
     if (from || to) {
