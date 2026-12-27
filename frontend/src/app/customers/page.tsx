@@ -1,5 +1,7 @@
 "use client";
 
+import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
+import { useHasPermission } from "@/lib/usePermission";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Customer = {
@@ -19,6 +21,7 @@ type CustomerSummary = {
   totalSales: number;
   totalPaid: number;
   totalOutstanding: number;
+  totalSettlementAdjustments: number;
 };
 
 type CustomerForm = {
@@ -70,6 +73,7 @@ function formatDate(value?: string) {
 }
 
 export default function CustomersPage() {
+  const canDeleteCustomer = useHasPermission("customers:delete");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -119,7 +123,8 @@ export default function CustomersPage() {
   }
 
   useEffect(() => {
-    loadCustomers();
+    const timer = window.setTimeout(() => { void loadCustomers(); }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredCustomers = useMemo(() => {
@@ -379,6 +384,11 @@ export default function CustomersPage() {
     }
   }
 
+  useInvoicePaymentRefresh(() => {
+    void loadCustomers();
+    if (selectedCustomer) void openCustomerDetails(selectedCustomer);
+  });
+
   return (
     <main className="customers-page">
       <section className="customers-header">
@@ -584,13 +594,15 @@ export default function CustomersPage() {
                           Edit
                         </button>
 
-                        <button
-                          className="customers-delete-btn"
-                          title="Delete customer"
-                          onClick={() => handleDelete(customer)}
-                        >
-                          Delete
-                        </button>
+                        {canDeleteCustomer && (
+                          <button
+                            className="customers-delete-btn"
+                            title="Delete customer"
+                            onClick={() => handleDelete(customer)}
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -837,8 +849,9 @@ export default function CustomersPage() {
                     </strong>
                   </div>
 
+                  {summary.totalSettlementAdjustments > 0 && <div><span>Settlement Adjustments · Non-cash</span><strong>{formatCurrency(summary.totalSettlementAdjustments)}</strong></div>}
                   <div>
-                    <span>Outstanding</span>
+                    <span>Outstanding Receivable</span>
                     <strong className="customers-outstanding">
                       {formatCurrency(summary.totalOutstanding)}
                     </strong>

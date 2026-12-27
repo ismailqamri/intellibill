@@ -4,7 +4,20 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { clearAuthState, getAuthToken, getStoredUserName } from "@/lib/auth";
+import {
+  clearAuthState,
+  getAuthToken,
+  getStoredUserName,
+  getStoredUserRole,
+  notifyAuthChange,
+} from "@/lib/auth";
+import {
+  canAccessRoute,
+  getUserInitials,
+  normalizeRole,
+  ROLE_LABELS,
+  type UserRole,
+} from "@/lib/rbac";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
@@ -14,12 +27,19 @@ const publicPaths = new Set(["/login", "/signup"]);
 const navigation = [
   { label: "Dashboard", path: "/", icon: "dashboard" },
   { label: "Sales", path: "/sales", icon: "sales" },
+  { label: "Credit Bills", path: "/credit-bills", icon: "credit" },
   { label: "Purchases", path: "/purchases", icon: "purchases" },
   { label: "Inventory", path: "/inventory", icon: "inventory" },
+  { label: "Procurement", path: "/procurement", icon: "reports" },
   { label: "Customers", path: "/customers", icon: "customers" },
   { label: "Suppliers", path: "/suppliers", icon: "suppliers" },
+  { label: "Expenses", path: "/expenses", icon: "accounting" },
   { label: "Accounting", path: "/accounting", icon: "accounting" },
   { label: "Reports", path: "/reports", icon: "reports" },
+  { label: "WhatsApp Agent", path: "/whatsapp-agent", icon: "bell" },
+  { label: "WhatsApp Diagnostic", path: "/whatsapp-diagnostic", icon: "settings" },
+  { label: "WhatsApp Reminders", path: "/whatsapp", icon: "bell" },
+  { label: "Users & Roles", path: "/users", icon: "shield" },
   { label: "Company Profile", path: "/settings", icon: "settings" },
 ];
 
@@ -47,6 +67,14 @@ function Icon({ name }: { name: string }) {
       return (
         <svg {...common}>
           <path d="M3 12h4l3-8 4 16 3-8h4" />
+        </svg>
+      );
+
+    case "credit":
+      return (
+        <svg {...common}>
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="M2 10h20M6 15h5" />
         </svg>
       );
 
@@ -148,6 +176,14 @@ function Icon({ name }: { name: string }) {
         </svg>
       );
 
+    case "shield":
+      return (
+        <svg {...common}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      );
+
     case "signout":
       return (
         <svg {...common}>
@@ -176,6 +212,7 @@ export default function AppShell({
   const [authChecking, setAuthChecking] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [userName, setUserName] = useState("");
+  const [userRole, setUserRole] = useState<UserRole>("staff");
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("intellibill-theme");
@@ -226,6 +263,7 @@ export default function AppShell({
     setAuthChecking(true);
     setIsAuthorized(false);
     setUserName(getStoredUserName());
+    setUserRole(getStoredUserRole());
 
     let cancelled = false;
 
@@ -243,7 +281,9 @@ export default function AppShell({
 
         if (!cancelled && data.user) {
           localStorage.setItem("user", JSON.stringify(data.user));
+          notifyAuthChange();
           setUserName(data.user.name || "");
+          setUserRole(normalizeRole(data.user.role));
           setIsAuthorized(true);
         }
       })
@@ -280,6 +320,11 @@ export default function AppShell({
   if (!isAuthorized) {
     return null;
   }
+
+  const visibleNavigation = navigation.filter((item) =>
+    canAccessRoute(userRole, item.path)
+  );
+  const routeAllowed = canAccessRoute(userRole, pathname);
 
   const active = navigation.find(
     (item) =>
@@ -331,7 +376,7 @@ export default function AppShell({
         </div>
 
         <nav className="ib-nav">
-          {navigation.map((item) => (
+          {visibleNavigation.map((item) => (
             <button
               key={item.path}
               type="button"
@@ -438,7 +483,7 @@ export default function AppShell({
             </button>
 
             <div className="ib-avatar">
-              <div className="ib-avatar-circle">IQ</div>
+              <div className="ib-avatar-circle">{getUserInitials(userName)}</div>
 
               <div>
                 <div className="ib-avatar-name">
@@ -446,7 +491,7 @@ export default function AppShell({
                 </div>
 
                 <div className="ib-avatar-role">
-                  Administrator
+                  {ROLE_LABELS[userRole]}
                 </div>
               </div>
             </div>
@@ -454,7 +499,56 @@ export default function AppShell({
         </header>
 
         <div className="ib-content">
-          {children}
+          {routeAllowed ? (
+            children
+          ) : (
+            <section
+              style={{
+                maxWidth: 560,
+                margin: "48px auto",
+                padding: 28,
+                borderRadius: 16,
+                border: "1px solid var(--ib-line)",
+                background: "var(--ib-surface)",
+              }}
+              role="alert"
+            >
+              <p
+                style={{
+                  fontSize: 11,
+                  letterSpacing: 1.6,
+                  fontWeight: 700,
+                  color: "var(--ib-bad)",
+                  margin: "0 0 8px",
+                }}
+              >
+                ACCESS RESTRICTED (403)
+              </p>
+              <h2 style={{ margin: "0 0 10px", fontSize: 22 }}>
+                Your role ({ROLE_LABELS[userRole]}) cannot access this section
+              </h2>
+              <p style={{ color: "var(--ib-ink-soft)", lineHeight: 1.6, margin: "0 0 20px" }}>
+                This area requires elevated permissions. Contact an Administrator if you need
+                access to {active?.label || pathname}.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/")}
+                style={{
+                  padding: "10px 16px",
+                  borderRadius: 9,
+                  border: "1px solid var(--ib-line)",
+                  background: "var(--ib-primary)",
+                  color: "var(--ib-primary-ink)",
+                  cursor: "pointer",
+                  font: "inherit",
+                  fontSize: 13,
+                }}
+              >
+                Return to Dashboard
+              </button>
+            </section>
+          )}
         </div>
       </main>
     </div>

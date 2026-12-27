@@ -1024,6 +1024,36 @@
   padding: 0;
 }
 
+.ib-receivables {
+  min-width: 0;
+}
+
+
+.ib-receivables-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 12px 16px;
+  margin: 0 0 16px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--ib-line);
+}
+
+.ib-receivables-metrics dt {
+  color: var(--ib-ink-soft);
+  font-size: 12px;
+}
+
+.ib-receivables-metrics dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ib-table-wrap .ib-receivables-table :last-child:is(th, td) {
+  text-align: right;
+}
+
 .ib-table-wrap {
   overflow-x: auto;
 }

@@ -1,0 +1,26 @@
+.form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; border: 1px solid var(--ib-line); padding: 18px; border-radius: 10px; margin: 0 0 18px; }
+.form label { display: flex; flex-direction: column; gap: 8px; color: var(--ib-ink); font-size: 13px; }
+.form input, .form select { width: 100%; min-width: 0; border: 1px solid var(--ib-line); background: var(--ib-surface); color: var(--ib-ink); padding: 10px 12px; border-radius: 8px; font: inherit; }
+.form input:focus-visible, .form select:focus-visible { outline: 2px solid var(--ib-accent); outline-offset: 2px; }
+.history { margin-top: 24px; }
+.error { color: var(--ib-bad); background: var(--ib-bad-bg); padding: 12px; border-radius: 8px; }
+@media (max-width: 600px) { .form fieldset { grid-template-columns: 1fr; } }
+.fullWidth { grid-column: 1 / -1; }
+.form .checkline { flex-direction: row; align-items: flex-start; line-height: 1.6; }
+.form .checkline input { width: auto; flex-shrink: 0; margin-top: 4px; }
+.preview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 18px; border-radius: 10px; border: 1px solid var(--ib-line); background: var(--ib-bg); }
+.preview span, .preview strong { display: block; }
+.preview span { font-size: 12px; margin-bottom: 6px; }
+.preview p { grid-column: 1 / -1; font-size: 13px; margin: 0; }
+@media (max-width: 600px) { .preview { grid-template-columns: 1fr; } }
+
+.modeOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.form .modeOption { flex-direction: row; align-items: flex-start; gap: 10px; padding: 16px; border: 2px solid var(--ib-line); border-radius: 10px; cursor: pointer; background: var(--ib-surface); }
+.form .modeOption[data-selected="true"] { border-color: var(--ib-primary); background: var(--ib-bg); }
+.form .modeOption input { width: auto; flex-shrink: 0; margin-top: 3px; accent-color: var(--ib-primary); }
+.modeOption strong, .modeOption small { display: block; }
+.modeOption strong { font-size: 14px; line-height: 1.4; }
+.modeOption small { margin-top: 6px; color: var(--ib-ink-soft); font-size: 12px; line-height: 1.5; }
+.modeOption:has(input:focus-visible) { outline: 2px solid var(--ib-accent); outline-offset: 3px; }
+.modeOption:has(input:disabled) { cursor: default; opacity: .7; }
+@media (max-width: 600px) { .modeOptions { grid-template-columns: 1fr; } }

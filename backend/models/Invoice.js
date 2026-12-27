@@ -40,6 +40,10 @@ const invoiceItemSchema = new mongoose.Schema({
 
 const invoiceSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", index: true },
+    status: { type: String, enum: ["ISSUED", "CANCELLED"], default: "ISSUED" },
+    cancelledAt: Date,
+
     invoiceNumber: {
       type: String,
       required: true,
@@ -111,6 +115,9 @@ const invoiceSchema = new mongoose.Schema(
       min: 0,
     },
 
+    // Only set on the first new receipt for an aggregate-only legacy invoice.
+    legacyPaidAmount: { type: Number, min: 0 },
+
     advanceUsed: {
       type: Number,
       default: 0,
@@ -121,7 +128,7 @@ const invoiceSchema = new mongoose.Schema(
       {
         method: {
           type: String,
-          enum: ["cash", "upi", "bank", "card", "credit"],
+          enum: ["cash", "upi", "bank", "card", "credit", "cheque"],
           required: true,
         },
 
@@ -131,6 +138,8 @@ const invoiceSchema = new mongoose.Schema(
           min: 0.01,
         },
 
+        requestId: String,
+        user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
         reference: {
           type: String,
           default: "",
@@ -143,6 +152,18 @@ const invoiceSchema = new mongoose.Schema(
       },
     ],
 
+    settlementAdjustments: [{
+      requestId: { type: String, required: true },
+      originalBalance: { type: Number, required: true, min: 0 },
+      actualPayment: { type: Number, required: true, min: 0.01 },
+      adjustmentAmount: { type: Number, required: true, min: 0 },
+      reasonCategory: { type: String, required: true, enum: ["Customer settlement discount", "Sales rate difference", "Other approved adjustment"] },
+      reason: { type: String, required: true, maxlength: 500 },
+      date: { type: Date, required: true },
+      user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+      confirmedAt: { type: Date, required: true },
+    }],
+
     balanceAmount: {
       type: Number,
       required: true,
@@ -151,7 +172,7 @@ const invoiceSchema = new mongoose.Schema(
 
     paymentStatus: {
       type: String,
-      enum: ["PAID", "PARTIAL", "PENDING"],
+      enum: ["PAID", "PARTIAL", "PENDING", "SETTLED"],
       default: "PENDING",
     },
 

@@ -1,5 +1,8 @@
 "use client";
 
+import { parseSupplierList } from "@/lib/supplierResponses";
+import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
+import { useHasPermission } from "@/lib/usePermission";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Supplier = {
@@ -21,6 +24,7 @@ type SupplierSummary = {
   totalPurchases: number;
   totalPaid: number;
   totalOutstanding: number;
+  totalSettlementAdjustments: number;
 };
 
 type SupplierForm = {
@@ -79,12 +83,15 @@ async function apiRequest(
 }
 
 export default function SuppliersPage() {
+  const canWriteSupplier = useHasPermission("suppliers:write");
+  const canDeleteSupplier = useHasPermission("suppliers:delete");
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [outstandingMap, setOutstandingMap] = useState<
     Record<string, number>
   >({});
 
   const [loading, setLoading] = useState(true);
+  const [suppliersLoaded, setSuppliersLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -115,27 +122,24 @@ export default function SuppliersPage() {
         throw new Error(data.message || "Failed to load suppliers");
       }
 
-      const supplierList: Supplier[] = data.suppliers || [];
+      const supplierList = parseSupplierList<Supplier>(data);
       setSuppliers(supplierList);
+      setSuppliersLoaded(true);
 
       const summaries: Record<string, number> = {};
 
       await Promise.all(
         supplierList.map(async (supplier) => {
-          try {
-            const summaryResponse = await apiRequest(
-              `${API_URL}/suppliers/${supplier._id}/summary`
-            );
+          const summaryResponse = await apiRequest(
+            `${API_URL}/suppliers/${supplier._id}/summary`
+          );
 
-            const summaryData = await summaryResponse.json();
+          const summaryData = await summaryResponse.json();
 
-            if (summaryResponse.ok) {
-              summaries[supplier._id] =
-                Number(summaryData.totalOutstanding) || 0;
-            }
-          } catch {
-            summaries[supplier._id] = 0;
+          if (!summaryResponse.ok || summaryData.success !== true || typeof summaryData.totalOutstanding !== "number") {
+            throw new Error(summaryData.message || "Supplier balance could not be loaded. Existing records are unchanged.");
           }
+          summaries[supplier._id] = summaryData.totalOutstanding;
         })
       );
 
@@ -150,7 +154,8 @@ export default function SuppliersPage() {
   };
 
   useEffect(() => {
-    loadSuppliers();
+    const timer = window.setTimeout(() => { void loadSuppliers(); }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredSuppliers = useMemo(() => {
@@ -168,6 +173,7 @@ export default function SuppliersPage() {
     });
   }, [suppliers, search]);
 
+  const balancesAvailable = suppliersLoaded && suppliers.every(supplier => Number.isFinite(outstandingMap[supplier._id]));
   const totalSuppliers = suppliers.length;
 
   const activeSuppliers = suppliers.filter(
@@ -330,6 +336,7 @@ export default function SuppliersPage() {
         totalBills: Number(data.totalBills) || 0,
         totalPurchases: Number(data.totalPurchases) || 0,
         totalPaid: Number(data.totalPaid) || 0,
+        totalSettlementAdjustments: Number(data.totalSettlementAdjustments) || 0,
         totalOutstanding: Number(data.totalOutstanding) || 0,
       });
     } catch (err) {
@@ -342,6 +349,11 @@ export default function SuppliersPage() {
       setSummaryLoading(false);
     }
   };
+
+  usePurchasePaymentRefresh(() => {
+    void loadSuppliers();
+    if (selectedSupplier) void openSupplierDetails(selectedSupplier);
+  });
 
   return (
     <main className="customers-page suppliers-page">
@@ -356,14 +368,16 @@ export default function SuppliersPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            className="customers-primary-btn"
-            onClick={openAddForm}
-          >
-            <span>＋</span>
-            Add Supplier
-          </button>
+          {canWriteSupplier && (
+            <button
+              type="button"
+              className="customers-primary-btn"
+              onClick={openAddForm}
+            >
+              <span>＋</span>
+              Add Supplier
+            </button>
+          )}
         </div>
 
         {error && (
@@ -376,7 +390,7 @@ export default function SuppliersPage() {
           <div className="customers-stat-card">
             <div className="customers-stat-label">TOTAL SUPPLIERS</div>
             <div className="customers-stat-value">
-              {totalSuppliers}
+              {suppliersLoaded ? totalSuppliers : "Unavailable"}
             </div>
             <div className="customers-stat-meta">
               Supplier records
@@ -386,7 +400,7 @@ export default function SuppliersPage() {
           <div className="customers-stat-card">
             <div className="customers-stat-label">ACTIVE SUPPLIERS</div>
             <div className="customers-stat-value">
-              {activeSuppliers}
+              {suppliersLoaded ? activeSuppliers : "Unavailable"}
             </div>
             <div className="customers-stat-meta">
               Currently active
@@ -396,7 +410,7 @@ export default function SuppliersPage() {
           <div className="customers-stat-card">
             <div className="customers-stat-label">GST REGISTERED</div>
             <div className="customers-stat-value">
-              {gstRegistered}
+              {suppliersLoaded ? gstRegistered : "Unavailable"}
             </div>
             <div className="customers-stat-meta">
               Suppliers with GSTIN
@@ -408,7 +422,7 @@ export default function SuppliersPage() {
               OUTSTANDING PAYABLE
             </div>
             <div className="customers-stat-value">
-              {formatCurrency(totalOutstanding)}
+              {balancesAvailable ? formatCurrency(totalOutstanding) : "Unavailable"}
             </div>
             <div className="customers-stat-meta">
               Amount due to suppliers
@@ -455,7 +469,7 @@ export default function SuppliersPage() {
                   : "Add your first supplier to start managing purchases."}
               </p>
 
-              {!search && (
+              {!search && canWriteSupplier && (
                 <button
                   type="button"
                   className="customers-secondary-btn"
@@ -483,7 +497,7 @@ export default function SuppliersPage() {
                 <tbody>
                   {filteredSuppliers.map((supplier) => {
                     const outstanding =
-                      Number(outstandingMap[supplier._id]) || 0;
+                      outstandingMap[supplier._id];
 
                     const active = supplier.isActive !== false;
 
@@ -547,7 +561,7 @@ export default function SuppliersPage() {
                                 : "supplier-paid"
                             }
                           >
-                            {formatCurrency(outstanding)}
+                            {Number.isFinite(outstanding) ? formatCurrency(outstanding) : "Unavailable"}
                           </strong>
                         </td>
 
@@ -577,27 +591,31 @@ export default function SuppliersPage() {
                               View
                             </button>
 
-                            <button
-                              type="button"
-                              className="customers-action-btn"
-                              title="Edit"
-                              onClick={() =>
-                                openEditForm(supplier)
-                              }
-                            >
-                              Edit
-                            </button>
+                            {canWriteSupplier && (
+                              <button
+                                type="button"
+                                className="customers-action-btn"
+                                title="Edit"
+                                onClick={() =>
+                                  openEditForm(supplier)
+                                }
+                              >
+                                Edit
+                              </button>
+                            )}
 
-                            <button
-                              type="button"
-                              className="customers-action-btn customers-action-danger"
-                              title="Delete"
-                              onClick={() =>
-                                handleDelete(supplier)
-                              }
-                            >
-                              Delete
-                            </button>
+                            {canDeleteSupplier && (
+                              <button
+                                type="button"
+                                className="customers-action-btn customers-action-danger"
+                                title="Delete"
+                                onClick={() =>
+                                  handleDelete(supplier)
+                                }
+                              >
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -923,6 +941,11 @@ export default function SuppliersPage() {
                         )}
                       </strong>
                     </div>
+
+                    {selectedSummary.totalSettlementAdjustments > 0 && <div>
+                      <span>Settlement Adjustments · Non-cash</span>
+                      <strong>{formatCurrency(selectedSummary.totalSettlementAdjustments)}</strong>
+                    </div>}
 
                     <div>
                       <span>Outstanding</span>

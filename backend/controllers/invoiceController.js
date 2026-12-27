@@ -1,3 +1,6 @@
+const { settledInvoices } = require("../services/invoiceSettlement");
+const { legacyPurchaseScope: customerRecordScope } = require("../services/legacyPurchaseScope");
+const { recordInvoicePayment } = require("../services/invoicePaymentService");
 const Invoice = require("../models/Invoice");
 const Product = require("../models/Product");
 const Customer = require("../models/Customer");
@@ -11,9 +14,10 @@ const roundMoney = (value) =>
 // Get All Invoices
 exports.getInvoices = async (req, res) => {
   try {
-    const invoices = await Invoice.find()
-      .populate("customer")
-      .sort({ createdAt: -1 });
+    const records = await Invoice.find({ user: req.user.id })
+      .populate({ path: "customer", match: customerRecordScope(req.user.id) })
+      .sort({ createdAt: -1 }).lean();
+    const invoices = await settledInvoices(records);
 
     res.status(200).json({
       success: true,
@@ -31,15 +35,16 @@ exports.getInvoices = async (req, res) => {
 // Get Single Invoice
 exports.getInvoiceById = async (req, res) => {
   try {
-    const invoice = await Invoice.findById(req.params.id).populate("customer");
+    const record = await Invoice.findOne({ _id: req.params.id, user: req.user.id }).populate({ path: "customer", match: customerRecordScope(req.user.id) }).lean();
 
-    if (!invoice) {
+    if (!record) {
       return res.status(404).json({
         success: false,
         message: "Invoice not found",
       });
     }
 
+    const [invoice] = await settledInvoices([record]);
     res.status(200).json({
       success: true,
       invoice,
@@ -55,86 +60,10 @@ exports.getInvoiceById = async (req, res) => {
 // Add Payment To Invoice
 exports.addInvoicePayment = async (req, res) => {
   try {
-    const { amount, method, reference } = req.body;
-    const paymentAmount = roundMoney(Number(amount));
-
-    if (!paymentAmount || paymentAmount <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Payment amount must be greater than zero",
-      });
-    }
-
-    if (!["cash", "upi", "bank", "card", "credit"].includes(method)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid payment method",
-      });
-    }
-
-    const invoice = await Invoice.findById(req.params.id);
-
-    if (!invoice) {
-      return res.status(404).json({
-        success: false,
-        message: "Invoice not found",
-      });
-    }
-
-    if (invoice.paymentStatus === "PAID") {
-      return res.status(400).json({
-        success: false,
-        message: "Invoice is already fully paid",
-      });
-    }
-
-    if (paymentAmount > invoice.balanceAmount) {
-      return res.status(400).json({
-        success: false,
-        message: `Only ₹${invoice.balanceAmount.toFixed(2)} is outstanding`,
-      });
-    }
-
-    invoice.payments.push({
-      method,
-      amount: paymentAmount,
-      reference: reference || "",
-    });
-
-    invoice.paidAmount = roundMoney(
-      invoice.paidAmount + paymentAmount
-    );
-
-    invoice.balanceAmount = roundMoney(
-      Math.max(invoice.grandTotal - invoice.paidAmount, 0)
-    );
-
-    if (invoice.balanceAmount === 0) {
-      invoice.paymentStatus = "PAID";
-    } else {
-      invoice.paymentStatus = "PARTIAL";
-    }
-
-    await invoice.save();
-
-    await Ledger.create({
-      type: "CREDIT",
-      amount: paymentAmount,
-      paymentMethod: method,
-      source: "Invoice Payment",
-      sourceId: invoice._id,
-      description: `Payment for Invoice ${invoice.invoiceNumber}`,
-    });
-
-    res.status(200).json({
-      success: true,
-      invoice,
-    });
+    const result = await recordInvoicePayment(req.user.id, req.params.id, req.body);
+    res.status(200).json({ success: true, message: result.duplicate ? "Customer payment already recorded" : "Customer payment recorded successfully", ...result });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    res.status(error.status || 500).json({ success: false, message: error.status ? error.message : "Customer payment could not be recorded. Retry with the same request ID." });
   }
 };
 
@@ -448,6 +377,7 @@ exports.createInvoice = async (req, res) => {
     // ------------------------------------------------
 
     const invoice = await Invoice.create({
+      user: req.user.id,
       invoiceNumber,
 
       customer: customer?._id,
@@ -536,8 +466,31 @@ exports.createInvoice = async (req, res) => {
     // Response
     // ------------------------------------------------
 
+    // Delivery failure must never turn a successfully saved invoice into a failed sale.
+    let invoiceDelivery;
+    try {
+      await require("../middleware/whatsappInvoiceDeliveryMiddleware").initializeInvoiceDelivery();
+      const result = await require("../services/whatsappInvoiceDeliveryService").enqueue(req.user.id, invoice._id, "automatic");
+      invoiceDelivery = { queued: result.queued, code: result.code, deliveryId: result.delivery?._id };
+    } catch {
+      invoiceDelivery = { queued: false, code: "DELIVERY_QUEUE_UNAVAILABLE" };
+    }
+
+    // Fire-and-forget direct WhatsApp Agent PDF delivery when enabled and session is connected.
+    try {
+      const agentSession = require("../services/whatsappAgentSession");
+      if (agentSession.getStatus(String(req.user.id)).connected) {
+        void require("../services/whatsappAgentService")
+          .maybeAutoSendInvoiceOnSale(String(req.user.id), String(invoice._id))
+          .catch(() => {});
+      }
+    } catch {
+      // Never affect invoice creation response
+    }
+
     res.status(201).json({
       success: true,
+      invoiceDelivery,
 
       calculatedGrandTotal,
 

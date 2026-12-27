@@ -2,6 +2,8 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { purchaseUnits } from "@/lib/purchaseMath.mjs";
+import { useHasPermission } from "@/lib/usePermission";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
@@ -9,9 +11,12 @@ const API_URL =
 type Product = {
   _id: string;
   name: string;
-  category: string;
-  price: number;
+  category?: string;
+  price?: number;
   stock: number;
+  unit?: string;
+  purchaseUnit?: string;
+  purchaseConversionFactor?: number;
   reorderLevel?: number;
   gstRate: number;
   hsnCode?: string;
@@ -23,6 +28,9 @@ type ProductForm = {
   category: string;
   price: string;
   stock: string;
+  unit: string;
+  purchaseUnit: string;
+  purchaseConversionFactor: string;
   reorderLevel: string;
   gstRate: string;
   hsnCode: string;
@@ -33,6 +41,9 @@ const emptyForm: ProductForm = {
   category: "",
   price: "",
   stock: "0",
+  unit: "",
+  purchaseUnit: "",
+  purchaseConversionFactor: "",
   reorderLevel: "10",
   gstRate: "18",
   hsnCode: "",
@@ -59,6 +70,8 @@ function getProduct(data: any): Product | null {
 
 export default function InventoryPage() {
   const router = useRouter();
+  const canWriteInventory = useHasPermission("inventory:write");
+  const canDeleteInventory = useHasPermission("inventory:delete");
 
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
@@ -203,6 +216,9 @@ export default function InventoryPage() {
       category: product.category || "",
       price: String(product.price ?? ""),
       stock: String(product.stock ?? 0),
+      unit: product.unit ?? "",
+      purchaseUnit: product.purchaseUnit ?? "",
+      purchaseConversionFactor: product.purchaseConversionFactor?.toString() ?? "",
       reorderLevel: String(product.reorderLevel ?? 10),
       gstRate: String(product.gstRate ?? 0),
       hsnCode: product.hsnCode || "",
@@ -232,7 +248,7 @@ export default function InventoryPage() {
         return;
       }
 
-      if (!form.category.trim()) {
+      if ((!editingProduct || editingProduct.category) && !form.category.trim()) {
         setError("Category is required.");
         return;
       }
@@ -242,7 +258,7 @@ export default function InventoryPage() {
       const reorderLevel = Number(form.reorderLevel);
       const gstRate = Number(form.gstRate);
 
-      if (!Number.isFinite(price) || price < 0) {
+      if ((!editingProduct || editingProduct.price != null || !!form.price.trim()) && (!form.price.trim() || !Number.isFinite(price) || price < 0)) {
         setError("Enter a valid non-negative MRP.");
         return;
       }
@@ -262,13 +278,23 @@ export default function InventoryPage() {
         return;
       }
 
+      if ((form.purchaseUnit.trim() || form.purchaseConversionFactor.trim()) &&
+          (!form.unit.trim() || !form.purchaseUnit.trim() || !form.purchaseConversionFactor.trim() ||
+            !purchaseUnits(1, { baseUnit: form.unit, purchaseUnit: form.purchaseUnit, conversionFactor: form.purchaseConversionFactor }))) {
+        setError("Enter an inventory unit, purchase unit and an explicit valid factor.");
+        return;
+      }
+
       const token = localStorage.getItem("token");
 
       const payload = {
         name: form.name.trim(),
-        category: form.category.trim(),
-        price,
+        ...(form.category.trim() ? { category: form.category.trim() } : {}),
+        ...(form.price.trim() ? { price } : {}),
         stock,
+        unit: form.unit.trim(),
+        purchaseUnit: form.purchaseUnit.trim(),
+        purchaseConversionFactor: form.purchaseConversionFactor.trim(),
         reorderLevel,
         gstRate,
         hsnCode: form.hsnCode.trim(),
@@ -415,12 +441,14 @@ export default function InventoryPage() {
               ↻ Refresh
             </button>
 
-            <button
-              className="inventory-primary-button"
-              onClick={openAddForm}
-            >
-              + Add Product
-            </button>
+            {canWriteInventory && (
+              <button
+                className="inventory-primary-button"
+                onClick={openAddForm}
+              >
+                + Add Product
+              </button>
+            )}
           </div>
         </div>
 
@@ -512,7 +540,7 @@ export default function InventoryPage() {
                     setForm({ ...form, category: event.target.value })
                   }
                   placeholder="e.g. Dairy"
-                  required
+                  required={!editingProduct || !!editingProduct.category}
                 />
               </label>
 
@@ -527,7 +555,7 @@ export default function InventoryPage() {
                     setForm({ ...form, price: event.target.value })
                   }
                   placeholder="30.00"
-                  required
+                  required={!editingProduct || editingProduct.price != null}
                 />
               </label>
 
@@ -536,13 +564,35 @@ export default function InventoryPage() {
                 <input
                   type="number"
                   min="0"
-                  step="1"
+                  step="any"
                   value={form.stock}
                   onChange={(event) =>
                     setForm({ ...form, stock: event.target.value })
                   }
                   required
                 />
+              </label>
+
+              <label>
+                Stock unit
+                <input
+                  value={form.unit}
+                  onChange={(event) =>
+                    setForm({ ...form, unit: event.target.value })
+                  }
+                  placeholder="e.g. PCS, KG, Sheets"
+                />
+              </label>
+
+              <label>
+                Default Purchase Unit
+                <input value={form.purchaseUnit} placeholder="Optional, e.g. Packet"
+                  onChange={event => setForm({ ...form, purchaseUnit: event.target.value })} />
+              </label>
+              <label>
+                Inventory Units per Purchase Unit
+                <input type="number" min="0" step="any" value={form.purchaseConversionFactor} placeholder="Optional"
+                  onChange={event => setForm({ ...form, purchaseConversionFactor: event.target.value })} />
               </label>
 
               <label>
@@ -664,7 +714,7 @@ export default function InventoryPage() {
                   : "Try changing your search or filters."}
               </p>
 
-              {products.length === 0 && (
+              {products.length === 0 && canWriteInventory && (
                 <button
                   className="inventory-primary-button"
                   onClick={openAddForm}
@@ -686,7 +736,7 @@ export default function InventoryPage() {
                     <th>Reorder</th>
                     <th>Status</th>
                     <th>HSN</th>
-                    <th>Actions</th>
+                    {(canWriteInventory || canDeleteInventory) && <th>Actions</th>}
                   </tr>
                 </thead>
 
@@ -714,13 +764,13 @@ export default function InventoryPage() {
                         <td>{product.category || "—"}</td>
 
                         <td className="inventory-price">
-                          {formatCurrency(product.price)}
+                          {product.price == null ? "—" : formatCurrency(product.price)}
                         </td>
 
                         <td>{product.gstRate ?? 0}%</td>
 
                         <td>
-                          <strong>{product.stock ?? 0}</strong>
+                          <strong>{product.stock ?? 0}{product.unit ? ` ${product.unit}` : ""}</strong>
                         </td>
 
                         <td>{product.reorderLevel ?? 10}</td>
@@ -735,28 +785,34 @@ export default function InventoryPage() {
 
                         <td>{product.hsnCode || "—"}</td>
 
-                        <td>
-                          <div className="inventory-actions">
-                            <button
-                              type="button"
-                              className="inventory-edit-button"
-                              onClick={() => openEditForm(product)}
-                            >
-                              Edit
-                            </button>
+                        {(canWriteInventory || canDeleteInventory) && (
+                          <td>
+                            <div className="inventory-actions">
+                              {canWriteInventory && (
+                                <button
+                                  type="button"
+                                  className="inventory-edit-button"
+                                  onClick={() => openEditForm(product)}
+                                >
+                                  Edit
+                                </button>
+                              )}
 
-                            <button
-                              type="button"
-                              className="inventory-delete-button"
-                              onClick={() => deleteProduct(product)}
-                              disabled={deletingId === product._id}
-                            >
-                              {deletingId === product._id
-                                ? "..."
-                                : "Delete"}
-                            </button>
-                          </div>
-                        </td>
+                              {canDeleteInventory && (
+                                <button
+                                  type="button"
+                                  className="inventory-delete-button"
+                                  onClick={() => deleteProduct(product)}
+                                  disabled={deletingId === product._id}
+                                >
+                                  {deletingId === product._id
+                                    ? "..."
+                                    : "Delete"}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

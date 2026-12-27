@@ -5,6 +5,9 @@ const {
   updateInvoice,
 } = require("../controllers/invoiceEditController");
 
-router.put("/:id", updateInvoice);
+const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
+
+router.put("/:id", protect, requirePermission("sales:edit"), updateInvoice);
 
 module.exports = router;

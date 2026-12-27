@@ -34,6 +34,12 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 - Opening balances, business expenses, running balances
 - Payments, advances and returns automatically post to the ledger
 
+### WhatsApp Agent (Zero API Cost)
+- Direct GST Invoice PDF delivery and buyer payment reminders via QR-linked WhatsApp Web (`@whiskeysockets/baileys`) with ₹0 Meta Cloud API cost
+- Free `wa.me` click-to-chat message previews and fallback links
+- Serialized anti-spam pacing, weekly IST deduplication, dry-run reminder sweeps, and live delivery/read receipt tracking
+- See [`backend/WHATSAPP_AGENT_SETUP.md`](backend/WHATSAPP_AGENT_SETUP.md) for setup and guardrails
+
 ### Reports & Dashboard
 - Dashboard: sales, purchases, balances, outstanding amounts, low stock, recent invoices, sales trend chart
 - Sales, Purchase and GST reports with date filters (CGST / SGST / IGST, net GST)
@@ -136,11 +142,24 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### 4. First-time configuration
+### 4. Seed demo data & shared RBAC logins
 
-1. Register a user via `POST /api/auth/register`, then sign in on the login page.
-2. Create **Company Settings** via `POST /api/settings` (company name, GST number, address, phone, `currentInvoiceNumber`, `financialYear`). Invoice creation requires this to exist.
-3. Optionally set an **Opening Balance** from the Accounting page.
+When the backend starts, it automatically ensures the three default RBAC accounts exist so teammates share identical login credentials across machines. To populate full demo data (company profile, products, customers, suppliers, purchases, invoices, expenses, and ledger entries for all three roles), run:
+
+```bash
+cd backend
+npm run seed          # idempotent seed (keeps existing records)
+npm run seed:reset    # clean reset + reseed all demo records & default passwords
+npm run seed:users    # seed only the 3 default RBAC accounts
+```
+
+| Role | Email (Login ID) | Password |
+|------|------------------|----------|
+| **Administrator** (`admin`) | `admin@intellibill.local` | `Admin@1234` |
+| **Manager** (`manager`) | `manager@intellibill.local` | `Manager@1234` |
+| **Staff** (`staff`) | `staff@intellibill.local` | `Staff@1234` |
+
+> Set `AUTO_SEED_DEFAULT_USERS=false` in `backend/.env` if you want to disable automatic default account seeding on server startup in production.
 
 ---
 
@@ -151,6 +170,7 @@ Base URL: `/api`
 | Module | Endpoints |
 |--------|-----------|
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Users & RBAC | `GET /users/roles/matrix`, `GET/POST /users`, `PATCH /users/:id/role`, `PATCH /users/:id/status`, `DELETE /users/:id` |
 | Products | `GET/POST /products`, `GET/PUT/DELETE /products/:id` |
 | Customers | `GET/POST /customers`, `GET/PUT/DELETE /customers/:id`, `GET /customers/:id/summary` |
 | Suppliers | `GET/POST /suppliers`, `GET/PUT/DELETE /suppliers/:id`, `GET /suppliers/:id/summary` |
@@ -167,6 +187,7 @@ Base URL: `/api`
 | Opening Balance | `GET/POST /opening-balance` |
 | Dashboard | `GET /dashboard` |
 | Reports | `GET /reports/sales`, `GET /reports/purchases`, `GET /reports/gst` (query: `from`, `to` as `YYYY-MM-DD`) |
+| WhatsApp Agent | `GET /whatsapp-agent/status`, `POST /whatsapp-agent/connect`, `POST /whatsapp-agent/invoices/:id/send-invoice`, `POST /whatsapp-agent/invoices/:id/send-reminder`, `POST /whatsapp-agent/run-reminders`, `GET /whatsapp-agent/history` |
 
 Protected routes expect an `Authorization: Bearer <token>` header.
 
@@ -210,6 +231,9 @@ Upcoming work includes: finishing the Purchases UI, PDF generation (invoice, pur
 |---------|-------------|
 | `npm run dev` | Start with nodemon |
 | `npm start` | Start with Node |
+| `npm run seed` | Seed default RBAC users and demo business data for all roles |
+| `npm run seed:reset` | Reset demo business data and restore default RBAC passwords |
+| `npm run seed:users` | Seed only the 3 default RBAC accounts (`admin`, `manager`, `staff`) |
 
 **Frontend**
 

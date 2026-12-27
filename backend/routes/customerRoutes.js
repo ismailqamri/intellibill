@@ -11,17 +11,18 @@ const {
 } = require("../controllers/customerController");
 
 const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
 
-router.post("/", protect, createCustomer);
+router.post("/", protect, requirePermission("customers:write"), createCustomer);
 
-router.get("/", protect, getCustomers);
+router.get("/", protect, requirePermission("customers:read"), getCustomers);
 
-router.get("/:id", protect, getCustomer);
+router.get("/:id", protect, requirePermission("customers:read"), getCustomer);
 
-router.put("/:id", protect, updateCustomer);
+router.put("/:id", protect, requirePermission("customers:write"), updateCustomer);
 
-router.delete("/:id", protect, deleteCustomer);
+router.delete("/:id", protect, requirePermission("customers:delete"), deleteCustomer);
 
-router.get("/:id/summary", protect, getCustomerSummary);
+router.get("/:id/summary", protect, requirePermission("customers:read"), getCustomerSummary);
 
 module.exports = router;

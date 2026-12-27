@@ -6,10 +6,15 @@ const {
   getSupplierCreditSummary,
 } = require("../controllers/supplierCreditController");
 
-router.get("/", getSupplierCredits);
+const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
+
+router.get("/", protect, requirePermission("purchases:read"), getSupplierCredits);
 
 router.get(
   "/supplier/:id",
+  protect,
+  requirePermission("purchases:read"),
   getSupplierCreditSummary
 );
 

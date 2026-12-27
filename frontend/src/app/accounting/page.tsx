@@ -1,5 +1,11 @@
 "use client";
 
+import AddExpenseModal from "@/components/expenses/AddExpenseModal";
+import { fetchExpenses } from "@/lib/expenseApi";
+import { expensePaymentMethods as paymentMethods, type Expense } from "@/lib/expenses";
+import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
+import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
+import { useHasPermission } from "@/lib/usePermission";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type BalanceData = {
@@ -12,23 +18,14 @@ type BalanceData = {
 
 type LedgerEntry = {
   _id: string;
-  type: "CREDIT" | "DEBIT";
+  type: "CREDIT" | "DEBIT" | "ADJUSTMENT";
   amount: number;
-  paymentMethod: "cash" | "upi" | "bank" | "card";
+  paymentMethod: "cash" | "upi" | "bank" | "card" | "cheque" | "non_cash";
+  paymentDate?: string;
+  reference?: string;
   source: string;
   sourceId?: string;
   description?: string;
-  createdAt: string;
-};
-
-type Expense = {
-  _id: string;
-  title: string;
-  category: string;
-  amount: number;
-  paymentMethod: "cash" | "upi" | "bank" | "card";
-  withdrawnBy?: string;
-  notes?: string;
   createdAt: string;
 };
 
@@ -103,27 +100,8 @@ async function apiRequest<T>(
   return data;
 }
 
-const paymentMethods = [
-  { value: "cash", label: "Cash" },
-  { value: "upi", label: "UPI" },
-  { value: "bank", label: "Bank" },
-  { value: "card", label: "Card" },
-];
-
-const expenseCategories = [
-  "Delivery",
-  "Fuel",
-  "Salary",
-  "Rent",
-  "Electricity",
-  "Internet",
-  "Personal Withdrawal",
-  "Purchase Expense",
-  "Maintenance",
-  "Other",
-];
-
 export default function AccountingPage() {
+  const canEditOpeningBalance = useHasPermission("accounting:opening_balance");
   const [balances, setBalances] = useState<BalanceData>({
     cash: 0,
     upi: 0,
@@ -143,20 +121,10 @@ export default function AccountingPage() {
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [showOpeningModal, setShowOpeningModal] = useState(false);
 
-  const [savingExpense, setSavingExpense] = useState(false);
   const [savingOpening, setSavingOpening] = useState(false);
 
   const [ledgerFilter, setLedgerFilter] = useState("ALL");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
-
-  const [expenseForm, setExpenseForm] = useState({
-    title: "",
-    category: "Other",
-    amount: "",
-    paymentMethod: "cash",
-    withdrawnBy: "",
-    notes: "",
-  });
 
   const [openingForm, setOpeningForm] = useState({
     cash: "",
@@ -179,11 +147,7 @@ export default function AccountingPage() {
             count: number;
             entries: LedgerEntry[];
           }>("/ledger"),
-          apiRequest<{
-            success: boolean;
-            count: number;
-            expenses: Expense[];
-          }>("/expenses"),
+          fetchExpenses(),
           apiRequest<{
             success: boolean;
             openingBalance: OpeningBalance | null;
@@ -201,7 +165,7 @@ export default function AccountingPage() {
       );
 
       setLedgerEntries(ledgerData.entries || []);
-      setExpenses(expenseData.expenses || []);
+      setExpenses(expenseData);
       setOpeningBalance(openingData.openingBalance || null);
 
       if (openingData.openingBalance) {
@@ -223,8 +187,12 @@ export default function AccountingPage() {
   };
 
   useEffect(() => {
-    loadAccountingData();
+    const timer = window.setTimeout(() => { void loadAccountingData(); }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
+
+  usePurchasePaymentRefresh(() => { void loadAccountingData(); });
+  useInvoicePaymentRefresh(() => { void loadAccountingData(); });
 
   const filteredLedgerEntries = useMemo(() => {
     return ledgerEntries.filter((entry) => {
@@ -233,7 +201,7 @@ export default function AccountingPage() {
 
       const paymentMatch =
         paymentFilter === "ALL" ||
-        entry.paymentMethod === paymentFilter;
+        entry.paymentMethod === paymentFilter || (paymentFilter === "bank" && entry.paymentMethod === "cheque");
 
       return typeMatch && paymentMatch;
     });
@@ -259,59 +227,6 @@ export default function AccountingPage() {
     () => expenses.slice(0, 6),
     [expenses]
   );
-
-  const handleExpenseSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-
-    const amount = Number(expenseForm.amount);
-
-    if (!expenseForm.title.trim()) {
-      alert("Expense title is required.");
-      return;
-    }
-
-    if (!amount || amount <= 0) {
-      alert("Enter a valid expense amount.");
-      return;
-    }
-
-    try {
-      setSavingExpense(true);
-
-      await apiRequest("/expenses", {
-        method: "POST",
-        body: JSON.stringify({
-          title: expenseForm.title.trim(),
-          category: expenseForm.category,
-          amount,
-          paymentMethod: expenseForm.paymentMethod,
-          withdrawnBy: expenseForm.withdrawnBy.trim(),
-          notes: expenseForm.notes.trim(),
-        }),
-      });
-
-      setExpenseForm({
-        title: "",
-        category: "Other",
-        amount: "",
-        paymentMethod: "cash",
-        withdrawnBy: "",
-        notes: "",
-      });
-
-      setShowExpenseModal(false);
-
-      await loadAccountingData();
-    } catch (err) {
-      alert(
-        err instanceof Error
-          ? err.message
-          : "Failed to add expense"
-      );
-    } finally {
-      setSavingExpense(false);
-    }
-  };
 
   const handleOpeningSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -398,13 +313,15 @@ export default function AccountingPage() {
         </div>
 
         <div className="accounting-hero-actions">
-          <button
-            type="button"
-            className="accounting-btn accounting-btn-secondary"
-            onClick={() => setShowOpeningModal(true)}
-          >
-            Opening Balance
-          </button>
+          {canEditOpeningBalance && (
+            <button
+              type="button"
+              className="accounting-btn accounting-btn-secondary"
+              onClick={() => setShowOpeningModal(true)}
+            >
+              Opening Balance
+            </button>
+          )}
 
           <button
             type="button"
@@ -510,6 +427,7 @@ export default function AccountingPage() {
               <option value="ALL">All Types</option>
               <option value="CREDIT">Credit</option>
               <option value="DEBIT">Debit</option>
+              <option value="ADJUSTMENT">Non-cash adjustment</option>
             </select>
 
             <select
@@ -520,6 +438,7 @@ export default function AccountingPage() {
               className="accounting-filter"
             >
               <option value="ALL">All Methods</option>
+              <option value="non_cash">Non-cash</option>
               {paymentMethods.map((method) => (
                 <option key={method.value} value={method.value}>
                   {method.label}
@@ -566,7 +485,7 @@ export default function AccountingPage() {
               ) : (
                 filteredLedgerEntries.map((entry) => (
                   <tr key={entry._id}>
-                    <td>{formatDate(entry.createdAt)}</td>
+                    <td>{formatDate(entry.paymentDate || entry.createdAt)}</td>
 
                     <td>
                       <strong>{entry.source}</strong>
@@ -580,7 +499,7 @@ export default function AccountingPage() {
 
                     <td>
                       <span className="accounting-method">
-                        {entry.paymentMethod.toUpperCase()}
+                        {entry.type === "ADJUSTMENT" ? "NON-CASH" : entry.paymentMethod.toUpperCase()}
                       </span>
                     </td>
 
@@ -588,19 +507,19 @@ export default function AccountingPage() {
                       <span
                         className={`accounting-type accounting-type-${entry.type.toLowerCase()}`}
                       >
-                        {entry.type}
+                        {entry.type === "ADJUSTMENT" ? "NON-CASH ADJUSTMENT" : entry.type}
                       </span>
                     </td>
 
                     <td className="accounting-amount-column">
                       <strong
                         className={
-                          entry.type === "CREDIT"
+                          entry.type === "ADJUSTMENT" ? "accounting-adjustment-text" : entry.type === "CREDIT"
                             ? "accounting-credit-text"
                             : "accounting-debit-text"
                         }
                       >
-                        {entry.type === "CREDIT" ? "+" : "-"}
+                        {entry.type === "ADJUSTMENT" ? "" : entry.type === "CREDIT" ? "+" : "-"}
                         {formatCurrency(entry.amount)}
                       </strong>
                     </td>
@@ -760,158 +679,13 @@ export default function AccountingPage() {
       </section>
 
       {showExpenseModal && (
-        <div
-          className="accounting-modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowExpenseModal(false);
-            }
+        <AddExpenseModal
+          onClose={() => setShowExpenseModal(false)}
+          onSaved={() => {
+            setShowExpenseModal(false);
+            void loadAccountingData();
           }}
-        >
-          <div className="accounting-modal">
-            <div className="accounting-modal-header">
-              <div>
-                <p className="accounting-section-kicker">
-                  ACCOUNTING
-                </p>
-                <h2>Add Expense</h2>
-              </div>
-
-              <button
-                type="button"
-                className="accounting-modal-close"
-                onClick={() => setShowExpenseModal(false)}
-              >
-                ×
-              </button>
-            </div>
-
-            <form onSubmit={handleExpenseSubmit}>
-              <div className="accounting-form-grid">
-                <label>
-                  <span>Expense Title</span>
-                  <input
-                    value={expenseForm.title}
-                    onChange={(event) =>
-                      setExpenseForm((current) => ({
-                        ...current,
-                        title: event.target.value,
-                      }))
-                    }
-                    placeholder="e.g. Electricity Bill"
-                    required
-                  />
-                </label>
-
-                <label>
-                  <span>Category</span>
-                  <select
-                    value={expenseForm.category}
-                    onChange={(event) =>
-                      setExpenseForm((current) => ({
-                        ...current,
-                        category: event.target.value,
-                      }))
-                    }
-                  >
-                    {expenseCategories.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  <span>Amount</span>
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={expenseForm.amount}
-                    onChange={(event) =>
-                      setExpenseForm((current) => ({
-                        ...current,
-                        amount: event.target.value,
-                      }))
-                    }
-                    placeholder="0.00"
-                    required
-                  />
-                </label>
-
-                <label>
-                  <span>Payment Method</span>
-                  <select
-                    value={expenseForm.paymentMethod}
-                    onChange={(event) =>
-                      setExpenseForm((current) => ({
-                        ...current,
-                        paymentMethod: event.target.value,
-                      }))
-                    }
-                  >
-                    {paymentMethods.map((method) => (
-                      <option
-                        key={method.value}
-                        value={method.value}
-                      >
-                        {method.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  <span>Withdrawn By</span>
-                  <input
-                    value={expenseForm.withdrawnBy}
-                    onChange={(event) =>
-                      setExpenseForm((current) => ({
-                        ...current,
-                        withdrawnBy: event.target.value,
-                      }))
-                    }
-                    placeholder="Optional"
-                  />
-                </label>
-
-                <label className="accounting-form-full">
-                  <span>Notes</span>
-                  <textarea
-                    value={expenseForm.notes}
-                    onChange={(event) =>
-                      setExpenseForm((current) => ({
-                        ...current,
-                        notes: event.target.value,
-                      }))
-                    }
-                    placeholder="Optional notes"
-                    rows={3}
-                  />
-                </label>
-              </div>
-
-              <div className="accounting-modal-actions">
-                <button
-                  type="button"
-                  className="accounting-btn accounting-btn-secondary"
-                  onClick={() => setShowExpenseModal(false)}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="accounting-btn accounting-btn-primary"
-                  disabled={savingExpense}
-                >
-                  {savingExpense ? "Saving..." : "Save Expense"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        />
       )}
 
       {showOpeningModal && (

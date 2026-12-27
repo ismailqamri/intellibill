@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
@@ -521,7 +523,7 @@ export default function ReportsPage() {
                           <tr key={invoice._id}>
                             <td>
                               <strong>
-                                {invoice.invoiceNumber || "—"}
+                                <Link href={`/invoices/${invoice._id}`}>{invoice.invoiceNumber || "—"}</Link>
                               </strong>
                             </td>
 

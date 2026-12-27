@@ -7,8 +7,9 @@ const {
 } = require("../controllers/companySettingsController");
 
 const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
 
-router.post("/", protect, saveSettings);
-router.get("/", protect, getSettings);
+router.post("/", protect, requirePermission("settings:write"), saveSettings);
+router.get("/", protect, requirePermission("settings:read"), getSettings);
 
 module.exports = router;

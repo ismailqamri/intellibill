@@ -1,12 +1,23 @@
+const { reconcileManualPurchase } = require("../services/purchaseReconciliation");
+const mongoose = require("mongoose");
+const { createHash } = require("node:crypto");
+const { fail } = require("../services/paymentValidation");
+const { resolvePurchaseProducts, catalogScope, prepareProductIndexes } = require("../services/purchaseProductCreation");
+const { legacyPurchaseScope } = require("../services/legacyPurchaseScope");
 const Purchase = require("../models/Purchase");
 const Product = require("../models/Product");
 const Supplier = require("../models/Supplier");
 const Ledger = require("../models/Ledger");
 const SupplierCredit = require("../models/SupplierCredit");
 const ocrService = require("../services/ocrService");
+const { prepareOcrPurchase } = require("../services/ocrConfirmation");
 const matchingService = require("../services/matchingService");
 
-const VALID_PAYMENT_METHODS = ["cash", "upi", "bank", "card"];
+const { settledPurchases } = require("../services/purchaseSettlement");
+const { recordPayment } = require("../services/purchasePaymentService");
+const VALID_PAYMENT_METHODS = ["cash", "upi", "bank", "card", "cheque"];
+
+const roundMoney = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
 // Validate Payment Details
 const validatePayment = (payment) => {
@@ -43,12 +54,10 @@ const validatePayment = (payment) => {
 
 exports.getPurchases = async (req, res) => {
   try {
-    const query = req.user?.id
-      ? { $or: [{ user: req.user.id }, { user: { $exists: false } }] }
-      : {};
-    const purchases = await Purchase.find(query)
-      .populate("supplier")
-      .sort({ createdAt: -1 });
+    const query = legacyPurchaseScope(req.user.id);
+    const purchases = await settledPurchases(await Purchase.find(query)
+      .populate({ path: "supplier", match: legacyPurchaseScope(req.user.id) })
+      .sort({ createdAt: -1 }).lean());
 
     res.status(200).json({
       success: true,
@@ -69,8 +78,8 @@ exports.getPurchases = async (req, res) => {
 
 exports.getPurchaseById = async (req, res) => {
   try {
-    const purchase = await Purchase.findById(req.params.id)
-      .populate("supplier");
+    const purchase = await Purchase.findOne({ _id: req.params.id, ...legacyPurchaseScope(req.user.id) })
+      .populate({ path: "supplier", match: legacyPurchaseScope(req.user.id) }).lean();
 
     if (!purchase) {
       return res.status(404).json({
@@ -81,7 +90,7 @@ exports.getPurchaseById = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      purchase,
+      purchase: (await settledPurchases([purchase]))[0],
     });
   } catch (error) {
     res.status(500).json({
@@ -97,94 +106,10 @@ exports.getPurchaseById = async (req, res) => {
 
 exports.addPayment = async (req, res) => {
   try {
-    const { amount, method, reference } = req.body;
-
-    const paymentAmount = Number(amount);
-
-    const validationError = validatePayment({
-      amount: paymentAmount,
-      method,
-      reference,
-    });
-
-    if (validationError) {
-      return res.status(400).json({
-        success: false,
-        message: validationError,
-      });
-    }
-
-    const purchase = await Purchase.findById(req.params.id);
-
-    if (!purchase) {
-      return res.status(404).json({
-        success: false,
-        message: "Purchase not found",
-      });
-    }
-
-    // Prevent payment on fully paid purchase
-    if (purchase.paymentStatus === "PAID") {
-      return res.status(400).json({
-        success: false,
-        message: "Purchase is already fully paid",
-      });
-    }
-
-    // Prevent overpayment
-    if (paymentAmount > purchase.balanceAmount) {
-      return res.status(400).json({
-        success: false,
-        message: `Only ₹${purchase.balanceAmount} is outstanding`,
-      });
-    }
-
-    // Add payment
-    purchase.payments.push({
-      amount: paymentAmount,
-      method,
-      reference: reference || "",
-    });
-
-    const newPaidAmount =
-      Number(purchase.paidAmount || 0) + paymentAmount;
-
-    const newBalanceAmount = Math.max(
-      0,
-      Number(purchase.grandTotal || 0) - newPaidAmount
-    );
-
-    // Ledger entry
-    await Ledger.create({
-      type: "DEBIT",
-      amount: paymentAmount,
-      paymentMethod: method,
-      source: "Purchase Payment",
-      sourceId: purchase._id,
-      description: `Payment for Purchase ${purchase.billNumber}`,
-    });
-
-    purchase.paidAmount = newPaidAmount;
-    purchase.balanceAmount = newBalanceAmount;
-
-    if (newBalanceAmount === 0) {
-      purchase.paymentStatus = "PAID";
-    } else {
-      purchase.paymentStatus = "PARTIAL";
-    }
-
-    await purchase.save();
-
-    res.status(200).json({
-      success: true,
-      message: "Payment added successfully",
-      purchase,
-    });
+    const result = await recordPayment(req.user.id, req.params.id, req.body);
+    res.status(200).json({ success: true, message: result.duplicate ? "Payment already recorded" : "Payment added successfully", ...result });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    res.status(error.status || 500).json({ success: false, message: error.status ? error.message : "Payment could not be recorded. Retry with the same request ID." });
   }
 };
 
@@ -192,46 +117,53 @@ exports.addPayment = async (req, res) => {
 // CREATE PURCHASE
 // ======================================================
 
-exports.createPurchase = async (req, res) => {
+let purchaseIndexesReady;
+function fingerprint(value) {
+  return createHash("sha256").update(JSON.stringify(value, (_key, entry) =>
+    entry && typeof entry === "object" && !Array.isArray(entry)
+      ? Object.fromEntries(Object.keys(entry).sort().map(key => [key, entry[key]]))
+      : entry
+  )).digest("hex");
+}
+
+exports.createPurchase = (req, res) => savePurchase(req, res, false);
+
+async function savePurchase(req, res, ocr) {
   try {
+    const user = req.user?.id;
+    if (!mongoose.isObjectIdOrHexString(user)) fail(401, "Not authorized.");
+    const reviewed = ocr ? await prepareOcrPurchase(user, req.body) : null;
     const {
       supplier,
       billNumber,
       purchaseDate,
       items,
-      taxableAmount,
-      cgst = 0,
-      sgst = 0,
-      igst = 0,
-      totalTax,
-      roundOff = 0,
-      grandTotal,
       payments = [],
       dueDate,
       notes,
       billFileUrl = "",
       billOriginalName = "",
-    } = req.body;
+    } = reviewed?.body ?? req.body;
 
     // --------------------------------------------------
     // BASIC VALIDATION
     // --------------------------------------------------
 
-    if (!supplier) {
+    if (!mongoose.isObjectIdOrHexString(supplier)) {
       return res.status(400).json({
         success: false,
         message: "Supplier is required",
       });
     }
 
-    if (!billNumber || !billNumber.trim()) {
+    if (typeof billNumber !== "string" || !billNumber.trim()) {
       return res.status(400).json({
         success: false,
         message: "Bill number is required",
       });
     }
 
-    if (!purchaseDate) {
+    if (typeof purchaseDate !== "string" || !Number.isFinite(Date.parse(purchaseDate))) {
       return res.status(400).json({
         success: false,
         message: "Purchase date is required",
@@ -252,34 +184,22 @@ exports.createPurchase = async (req, res) => {
       });
     }
 
-    const purchaseTotal = Number(grandTotal);
-
-    if (!Number.isFinite(purchaseTotal) || purchaseTotal <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Grand total must be greater than zero",
-      });
-    }
-
     // --------------------------------------------------
     // VALIDATE ITEMS
     // --------------------------------------------------
 
     for (const item of items) {
-      if (!item.product) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Every purchase item must be linked to an inventory product",
-        });
+      if (!item || (item.newProduct === true ? !!item.product : !mongoose.isObjectIdOrHexString(item.product))) {
+        fail(400, "Choose an inventory product or enter a new product name for every line.");
       }
-
-      if (!item.productName || !item.productName.trim()) {
-        return res.status(400).json({
-          success: false,
-          message: "Product name is required",
-        });
+      if (typeof item.productName !== "string" || !item.productName.trim() || item.productName.length > 250) {
+        fail(400, "Enter a valid product name.");
       }
+      if (item.hsnCode != null && (typeof item.hsnCode !== "string" || item.hsnCode.length > 100)) {
+        fail(400, "Enter a valid HSN code.");
+      }
+      const gst = Number(item.gstRate ?? 0);
+      if (!Number.isFinite(gst) || gst < 0 || gst > 100) fail(400, "Enter a valid GST rate.");
 
       const quantity = Number(item.quantity);
       const rate = Number(item.rate);
@@ -312,153 +232,162 @@ exports.createPurchase = async (req, res) => {
           message: validationError,
         });
       }
+      const amount = Number(payment.amount);
+      if (Math.abs(amount - roundMoney(amount)) > 0.000001) {
+        fail(400, "Paid amounts must have at most two decimal places.");
+      }
     }
 
     // --------------------------------------------------
     // CALCULATE PAID AMOUNT
     // --------------------------------------------------
 
-    const paidAmount = payments.reduce(
+    const paidAmount = roundMoney(payments.reduce(
       (sum, payment) => sum + Number(payment.amount),
       0
-    );
+    ));
 
-    if (paidAmount > purchaseTotal) {
-      return res.status(400).json({
-        success: false,
-        message: `Initial payments cannot exceed the purchase total of ₹${purchaseTotal}`,
-      });
+    const creationKey = fingerprint([
+      String(supplier).toLowerCase(), new Date(purchaseDate).toISOString().slice(0, 10), billNumber.trim().toLowerCase(),
+    ]);
+    const creationDigest = fingerprint(req.body);
+    const identity = { user, creationKey };
+
+    purchaseIndexesReady ||= Purchase.createIndexes().catch(error => {
+      purchaseIndexesReady = undefined;
+      throw error;
+    });
+    await purchaseIndexesReady;
+    if (items.some(item => item.newProduct)) await prepareProductIndexes();
+
+    function existingResult(purchase) {
+      if (purchase.creationDigest !== creationDigest) {
+        fail(409, "This supplier bill has already been saved with different details.");
+      }
+      const { creationKey, creationDigest: digest, ...visible } = purchase;
+      return { purchase: visible, creditUsed: purchase.creditUsed, reused: true };
     }
 
-    // --------------------------------------------------
-    // SUPPLIER CREDIT
-    // --------------------------------------------------
+    async function save(session) {
+      const existing = await Purchase.findOne(identity).select("+creationDigest +creationKey").session(session).lean();
+      if (existing) return existingResult(existing);
+      // Purchases saved by older OCR versions have no creation key.
+      if (reviewed && await Purchase.exists({
+        user, supplier, billNumber: billNumber.trim(), creationKey: { $exists: false },
+        purchaseDate: new Date(purchaseDate),
+      }).session(session)) fail(409, "This supplier bill is already in purchase history.");
+      if (reviewed?.newSupplier) {
+        await Supplier.updateOne({ _id: supplier, user },
+          { $setOnInsert: reviewed.newSupplier }, { session, upsert: true, runValidators: true });
+      }
+      if (!await Supplier.exists({ _id: supplier, ...legacyPurchaseScope(user) }).session(session)) {
+        fail(404, "Supplier not found.");
+      }
+      const invoice = reviewed?.invoice ?? reconcileManualPurchase(req.body, items);
+      const purchaseTotal = invoice.grandTotal;
+      if (paidAmount > purchaseTotal) {
+        fail(400, `Initial payments cannot exceed the purchase total of ₹${purchaseTotal}`);
+      }
+      const linkedItems = await resolvePurchaseProducts(user, invoice.lines, session, reviewed?.catalog);
 
-    let creditUsed = 0;
-    let totalPaidAmount = paidAmount;
-
-    const credits = await SupplierCredit.find({
-      supplier,
-      remainingAmount: { $gt: 0 },
-    }).sort({ createdAt: 1 });
-
-    let remainingPurchaseAmount =
-      purchaseTotal - paidAmount;
-
-    for (const credit of credits) {
-      if (remainingPurchaseAmount <= 0) {
-        break;
+      let creditUsed = 0;
+      let remainingPurchaseAmount = purchaseTotal - paidAmount;
+      const credits = await SupplierCredit.find({
+        supplier, remainingAmount: { $gt: 0 },
+      }).sort({ createdAt: 1 }).session(session);
+      for (const credit of credits) {
+        if (remainingPurchaseAmount <= 0) break;
+        const useAmount = Math.min(Number(credit.remainingAmount), remainingPurchaseAmount);
+        credit.remainingAmount -= useAmount;
+        await credit.save({ session });
+        creditUsed += useAmount;
+        remainingPurchaseAmount -= useAmount;
       }
 
-      const useAmount = Math.min(
-        Number(credit.remainingAmount),
-        remainingPurchaseAmount
-      );
+      const totalPaidAmount = roundMoney(paidAmount + creditUsed);
+      const balanceAmount = Math.max(0, roundMoney(purchaseTotal - totalPaidAmount));
+      const paymentStatus = balanceAmount === 0 ? "PAID" : totalPaidAmount > 0 ? "PARTIAL" : "PENDING";
 
-      credit.remainingAmount -= useAmount;
+      const [purchase] = await Purchase.create([{
+        ...identity,
+        creationDigest,
+        supplier,
+        billNumber: billNumber.trim(),
+        purchaseDate,
+        items: linkedItems,
+        additionalCharges: invoice.additionalCharges,
+        taxableAmount: invoice.taxableAmount,
+        cgst: invoice.cgst,
+        sgst: invoice.sgst,
+        igst: invoice.igst,
+        totalTax: invoice.totalTax,
+        taxMode: invoice.taxMode,
+        beforeRoundOff: invoice.beforeRoundOff,
+        supplierInvoiceTotal: invoice.supplierInvoiceTotal,
+        roundOff: invoice.roundOff,
+        grandTotal: purchaseTotal,
+        payments,
+        paidAmount: totalPaidAmount,
+        creditUsed,
+        balanceAmount,
+        paymentStatus,
+        dueDate,
+        notes: notes || "",
+        billFileUrl: billFileUrl || "",
+        billOriginalName: billOriginalName || "",
+      }], { session });
 
-      await credit.save();
+      if (payments.length) {
+        await Ledger.create(payments.map(payment => ({
+          user, type: "DEBIT", amount: Number(payment.amount), paymentMethod: payment.method,
+          source: "Purchase Payment", sourceId: purchase._id, description: `Payment for Purchase ${billNumber}`,
+        })), { session, ordered: true });
+      }
 
-      creditUsed += useAmount;
-      remainingPurchaseAmount -= useAmount;
+      const quantities = new Map();
+      for (const item of linkedItems) {
+        const key = String(item.product);
+        quantities.set(key, (quantities.get(key) || 0) + item.inventoryQuantity);
+      }
+      for (const [id, quantity] of quantities) {
+        if (!Number.isFinite(quantity)) fail(400, "Purchase stock quantity is too large.");
+        const result = await Product.updateOne({ _id: id, ...catalogScope(user) }, { $inc: { stock: quantity } }, { session });
+        if (!result.matchedCount) fail(409, "An inventory product changed during purchase saving. Please retry.");
+      }
+
+      const { creationKey, creationDigest: digest, ...visible } = purchase.toObject();
+      return { purchase: visible, creditUsed, reused: false };
     }
 
-    totalPaidAmount += creditUsed;
-
-    // --------------------------------------------------
-    // BALANCE
-    // --------------------------------------------------
-
-    const balanceAmount = Math.max(
-      0,
-      purchaseTotal - totalPaidAmount
-    );
-
-    let paymentStatus = "PENDING";
-
-    if (balanceAmount === 0) {
-      paymentStatus = "PAID";
-    } else if (totalPaidAmount > 0) {
-      paymentStatus = "PARTIAL";
-    }
-
-    // --------------------------------------------------
-    // CREATE PURCHASE
-    // --------------------------------------------------
-
-    const purchase = await Purchase.create({
-      supplier,
-      billNumber: billNumber.trim(),
-      purchaseDate,
-      items,
-      taxableAmount: Number(taxableAmount) || 0,
-      cgst: Number(cgst) || 0,
-      sgst: Number(sgst) || 0,
-      igst: Number(igst) || 0,
-      totalTax: Number(totalTax) || 0,
-      roundOff: Number(roundOff) || 0,
-      grandTotal: purchaseTotal,
-      payments,
-      paidAmount: totalPaidAmount,
-      creditUsed,
-      balanceAmount,
-      paymentStatus,
-      dueDate,
-      notes: notes || "",
-      billFileUrl: billFileUrl || "",
-      billOriginalName: billOriginalName || "",
-      user: req.user?.id,
-    });
-
-    // --------------------------------------------------
-    // LEDGER ENTRIES
-    // --------------------------------------------------
-
-    for (const payment of payments) {
-      await Ledger.create({
-        type: "DEBIT",
-        amount: Number(payment.amount),
-        paymentMethod: payment.method,
-        source: "Purchase Payment",
-        sourceId: purchase._id,
-        description: `Payment for Purchase ${billNumber}`,
-      });
-    }
-
-    // --------------------------------------------------
-    // INCREASE INVENTORY STOCK
-    // --------------------------------------------------
-
-    for (const item of items) {
-      await Product.findByIdAndUpdate(
-        item.product,
-        {
-          $inc: {
-            stock: Number(item.quantity),
-          },
-        },
-        {
-          new: true,
+    const session = await mongoose.startSession();
+    try {
+      let result;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          result = await session.withTransaction(() => save(session));
+          break;
+        } catch (error) {
+          // Concurrent transactions may create the same bill or product first. Re-read in a fresh transaction.
+          const keyCollision = error.code === 11000 && (error.keyPattern?.creationKey || error.keyPattern?.purchaseMatchKey || (reviewed?.newSupplier && error.keyPattern?._id));
+          if (!keyCollision) throw error;
+          if (attempt === 2) fail(409, "The inventory or bill changed during saving. Retry the same purchase.");
         }
-      );
+      }
+      return res.status(result.reused ? 200 : 201).json({
+        success: true,
+        message: result.reused ? "Purchase was already saved." : "Purchase created successfully",
+        ...result,
+      });
+    } finally {
+      await session.endSession();
     }
-
-    // --------------------------------------------------
-    // RESPONSE
-    // --------------------------------------------------
-
-    res.status(201).json({
-      success: true,
-      message: "Purchase created successfully",
-      creditUsed,
-      purchase,
-    });
   } catch (error) {
-    console.error("Create Purchase Error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: error.message,
+    if (error.code === 20 || /Transaction numbers are only allowed|replica set/i.test(error.message)) {
+      return res.status(503).json({ success: false, message: "Saving purchases requires a MongoDB replica set." });
+    }
+    if (!error.status) console.error("Create Purchase Error:", error.message);
+    return res.status(error.status || 500).json({
+      success: false, message: error.status ? error.message : "Could not save purchase. Retry the same supplier bill.",
     });
   }
 };
@@ -526,357 +455,4 @@ exports.scanPurchaseBill = async (req, res) => {
 // CONFIRM OCR PURCHASE (CREATES SUPPLIER/PRODUCTS & PURCHASE)
 // ======================================================
 
-exports.confirmOcrPurchase = async (req, res) => {
-  try {
-    const {
-      supplier,
-      billNumber,
-      purchaseDate,
-      items,
-      taxableAmount,
-      cgst = 0,
-      sgst = 0,
-      igst = 0,
-      totalTax,
-      roundOff = 0,
-      grandTotal,
-      payments = [],
-      dueDate,
-      notes,
-      billFileUrl = "",
-      billOriginalName = "",
-    } = req.body;
-
-    const userId = req.user?.id;
-
-    // 1. Basic validation
-    if (!billNumber || !billNumber.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Bill / Invoice number is required",
-      });
-    }
-
-    if (!purchaseDate) {
-      return res.status(400).json({
-        success: false,
-        message: "Purchase date is required",
-      });
-    }
-
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Purchase must contain at least one item",
-      });
-    }
-
-    // 2. Resolve Supplier (Existing or New)
-    let finalSupplierId = null;
-    let finalSupplierName = "";
-
-    if (!supplier) {
-      return res.status(400).json({
-        success: false,
-        message: "Supplier is required",
-      });
-    }
-
-    const isNewSupplier =
-      supplier.isNew === true ||
-      supplier.status === "NEW" ||
-      (!supplier._id && supplier.name);
-
-    if (isNewSupplier) {
-      const sName = (supplier.name || "").trim();
-      if (!sName) {
-        return res.status(400).json({
-          success: false,
-          message: "Supplier name is required for new supplier",
-        });
-      }
-
-      // Check for existing supplier with same GSTIN or phone for this user
-      const existingQuery = [];
-      if (supplier.gstin) {
-        existingQuery.push({ gstNumber: supplier.gstin.trim() });
-      }
-      if (supplier.phone && supplier.phone !== "N/A") {
-        existingQuery.push({ phone: supplier.phone.trim() });
-      }
-
-      let existingSupplier = null;
-      if (existingQuery.length > 0) {
-        existingSupplier = await Supplier.findOne({
-          $and: [
-            matchingService.getUserFilter(userId),
-            { $or: existingQuery },
-          ],
-        });
-      }
-
-      if (existingSupplier) {
-        finalSupplierId = existingSupplier._id;
-        finalSupplierName = existingSupplier.name;
-      } else {
-        const createdSupplier = await Supplier.create({
-          name: sName,
-          phone:
-            supplier.phone && supplier.phone.trim()
-              ? supplier.phone.trim()
-              : "N/A",
-          whatsappNumber: supplier.whatsappNumber || "",
-          email: supplier.email || "",
-          address: supplier.address || "",
-          gstNumber: supplier.gstin || supplier.gstNumber || "",
-          creditDays: Number(supplier.creditDays) || 0,
-          notes: supplier.notes || "Created via OCR scan",
-          isActive: true,
-          user: userId,
-        });
-        finalSupplierId = createdSupplier._id;
-        finalSupplierName = createdSupplier.name;
-      }
-    } else {
-      finalSupplierId = supplier._id || supplier;
-      const existingSupplier = await Supplier.findById(finalSupplierId);
-      if (!existingSupplier) {
-        return res.status(404).json({
-          success: false,
-          message: "Supplier not found",
-        });
-      }
-      finalSupplierName = existingSupplier.name;
-    }
-
-    // 3. Resolve Products (Existing or New)
-    const processedItems = [];
-
-    for (const rawItem of items) {
-      const isNewProduct =
-        rawItem.isNew === true ||
-        rawItem.status === "NEW" ||
-        (!rawItem.product && rawItem.name);
-
-      let productId = rawItem.product;
-      let productName = rawItem.productName || rawItem.name;
-
-      if (isNewProduct) {
-        if (!productName || !productName.trim()) {
-          return res.status(400).json({
-            success: false,
-            message: "Product name is required",
-          });
-        }
-
-        // Check if matching product already exists for this user
-        let existingProd = await Product.findOne({
-          $and: [
-            matchingService.getUserFilter(userId),
-            { name: new RegExp(`^${productName.trim()}$`, "i") },
-          ],
-        });
-
-        if (existingProd) {
-          productId = existingProd._id;
-          productName = existingProd.name;
-        } else {
-          const itemRate = Number(rawItem.rate) || 0;
-          const sellingPrice =
-            Number(rawItem.price) ||
-            Number(rawItem.mrp) ||
-            Math.round(itemRate * 1.25 * 100) / 100;
-
-          const createdProduct = await Product.create({
-            name: productName.trim(),
-            category: rawItem.category?.trim() || "General",
-            price: sellingPrice,
-            stock: 0, // Will be incremented by purchase!
-            reorderLevel: Number(rawItem.reorderLevel) || 10,
-            supplier: finalSupplierName,
-            gstRate: Number(rawItem.gstRate) || 18,
-            hsnCode: rawItem.hsnCode || "",
-            user: userId,
-          });
-
-          productId = createdProduct._id;
-          productName = createdProduct.name;
-        }
-      } else {
-        const existingProd = await Product.findById(productId);
-        if (!existingProd) {
-          return res.status(404).json({
-            success: false,
-            message: `Product not found for ${productName}`,
-          });
-        }
-        productName = existingProd.name;
-      }
-
-      const quantity = Number(rawItem.quantity);
-      const rate = Number(rawItem.rate);
-
-      if (!Number.isFinite(quantity) || quantity <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid quantity for ${productName}`,
-        });
-      }
-
-      if (!Number.isFinite(rate) || rate < 0) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid rate for ${productName}`,
-        });
-      }
-
-      const discountPercent = Number(rawItem.discountPercent) || 0;
-      const discountAmount =
-        Number(rawItem.discountAmount) ||
-        Math.round(quantity * rate * (discountPercent / 100) * 100) / 100;
-      const gstRate = Number(rawItem.gstRate) || 0;
-      const lineTaxable =
-        Number(rawItem.amount) ||
-        Math.round((quantity * rate - discountAmount) * 100) / 100;
-
-      processedItems.push({
-        product: productId,
-        productName,
-        quantity,
-        rate,
-        discountPercent,
-        discountAmount,
-        gstRate,
-        amount: lineTaxable,
-        hsnCode: rawItem.hsnCode || "",
-      });
-    }
-
-    // 4. Validate grand total & payments
-    const purchaseTotal = Number(grandTotal);
-    if (!Number.isFinite(purchaseTotal) || purchaseTotal <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Grand total must be greater than zero",
-      });
-    }
-
-    for (const payment of payments) {
-      const validationError = validatePayment(payment);
-      if (validationError) {
-        return res.status(400).json({
-          success: false,
-          message: validationError,
-        });
-      }
-    }
-
-    const paidAmount = payments.reduce(
-      (sum, p) => sum + Number(p.amount),
-      0
-    );
-
-    if (paidAmount > purchaseTotal) {
-      return res.status(400).json({
-        success: false,
-        message: `Paid amount (₹${paidAmount}) cannot exceed purchase total (₹${purchaseTotal})`,
-      });
-    }
-
-    // 5. Credit consumption
-    let creditUsed = 0;
-    let totalPaidAmount = paidAmount;
-
-    const credits = await SupplierCredit.find({
-      supplier: finalSupplierId,
-      remainingAmount: { $gt: 0 },
-    }).sort({ createdAt: 1 });
-
-    let remainingPurchaseAmount = purchaseTotal - paidAmount;
-
-    for (const credit of credits) {
-      if (remainingPurchaseAmount <= 0) break;
-      const useAmount = Math.min(
-        Number(credit.remainingAmount),
-        remainingPurchaseAmount
-      );
-      credit.remainingAmount -= useAmount;
-      await credit.save();
-      creditUsed += useAmount;
-      remainingPurchaseAmount -= useAmount;
-    }
-
-    totalPaidAmount += creditUsed;
-    const balanceAmount = Math.max(0, purchaseTotal - totalPaidAmount);
-
-    let paymentStatus = "PENDING";
-    if (balanceAmount === 0) {
-      paymentStatus = "PAID";
-    } else if (totalPaidAmount > 0) {
-      paymentStatus = "PARTIAL";
-    }
-
-    // 6. Create Purchase
-    const purchase = await Purchase.create({
-      supplier: finalSupplierId,
-      billNumber: billNumber.trim(),
-      purchaseDate,
-      items: processedItems,
-      taxableAmount: Number(taxableAmount) || 0,
-      cgst: Number(cgst) || 0,
-      sgst: Number(sgst) || 0,
-      igst: Number(igst) || 0,
-      totalTax: Number(totalTax) || 0,
-      roundOff: Number(roundOff) || 0,
-      grandTotal: purchaseTotal,
-      payments,
-      paidAmount: totalPaidAmount,
-      creditUsed,
-      balanceAmount,
-      paymentStatus,
-      dueDate,
-      notes: notes || "",
-      billFileUrl: billFileUrl || "",
-      billOriginalName: billOriginalName || "",
-      user: userId,
-    });
-
-    // 7. Ledger Entries
-    for (const payment of payments) {
-      await Ledger.create({
-        type: "DEBIT",
-        amount: Number(payment.amount),
-        paymentMethod: payment.method,
-        source: "Purchase Payment",
-        sourceId: purchase._id,
-        description: `Payment for Purchase ${billNumber.trim()}`,
-      });
-    }
-
-    // 8. Increase Inventory Stock
-    for (const item of processedItems) {
-      await Product.findByIdAndUpdate(
-        item.product,
-        {
-          $inc: {
-            stock: Number(item.quantity),
-          },
-        },
-        { new: true }
-      );
-    }
-
-    return res.status(201).json({
-      success: true,
-      message: "Purchase confirmed and created successfully",
-      creditUsed,
-      purchase,
-    });
-  } catch (error) {
-    console.error("Confirm OCR Purchase Error:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to confirm and create purchase",
-    });
-  }
-};
+exports.confirmOcrPurchase = (req, res) => savePurchase(req, res, true);

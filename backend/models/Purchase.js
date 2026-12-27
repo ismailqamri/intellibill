@@ -16,6 +16,11 @@ const purchaseItemSchema = new mongoose.Schema({
     required: true,
   },
 
+  purchaseUnit: String,
+  baseUnit: String,
+  conversionFactor: Number,
+  inventoryQuantity: Number,
+
   rate: {
     type: Number,
     required: true,
@@ -49,8 +54,41 @@ const purchaseItemSchema = new mongoose.Schema({
   },
 });
 
+const purchaseAdditionalChargeSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true,
+  },
+
+  hsnCode: {
+    type: String,
+    default: "",
+  },
+
+  gstRate: {
+    type: Number,
+    default: 0,
+  },
+
+  amount: {
+    type: Number,
+    required: true,
+    min: 0,
+  },
+
+  taxTreatment: { type: String, enum: ["taxable", "non_taxable"] },
+
+  type: {
+    type: String,
+    default: "charge",
+  },
+});
+
 const purchaseSchema = new mongoose.Schema(
   {
+    creationKey: { type: String, select: false },
+    creationDigest: { type: String, select: false },
+
     supplier: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Supplier",
@@ -74,6 +112,11 @@ const purchaseSchema = new mongoose.Schema(
         (val) => val.length > 0,
         "Purchase must contain at least one item",
       ],
+    },
+
+    additionalCharges: {
+      type: [purchaseAdditionalChargeSchema],
+      default: [],
     },
 
     taxableAmount: {
@@ -106,6 +149,10 @@ const purchaseSchema = new mongoose.Schema(
       min: 0,
     },
 
+    taxMode: { type: String, enum: ["intra", "inter"] },
+    beforeRoundOff: Number,
+    supplierInvoiceTotal: Number,
+
     roundOff: {
       type: Number,
       default: 0,
@@ -121,7 +168,7 @@ const purchaseSchema = new mongoose.Schema(
       {
         method: {
           type: String,
-          enum: ["cash", "upi", "bank", "card"],
+          enum: ["cash", "upi", "bank", "card", "cheque"],
         },
 
         amount: {
@@ -129,6 +176,8 @@ const purchaseSchema = new mongoose.Schema(
           required: true,
           min: 0.01,
         },
+
+        requestId: { type: String },
 
         reference: {
           type: String,
@@ -141,6 +190,18 @@ const purchaseSchema = new mongoose.Schema(
         },
       },
     ],
+
+    settlementAdjustments: [{
+      requestId: { type: String, required: true },
+      originalBalance: { type: Number, required: true, min: 0 },
+      actualPayment: { type: Number, required: true, min: 0.01 },
+      adjustmentAmount: { type: Number, required: true, min: 0 },
+      reasonCategory: { type: String, required: true, enum: ["Supplier settlement discount", "Purchase rate difference", "Other approved adjustment"] },
+      reason: { type: String, required: true, maxlength: 500 },
+      date: { type: Date, required: true },
+      user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+      confirmedAt: { type: Date, required: true },
+    }],
 
     paidAmount: {
       type: Number,
@@ -162,7 +223,7 @@ const purchaseSchema = new mongoose.Schema(
 
     paymentStatus: {
       type: String,
-      enum: ["PAID", "PARTIAL", "PENDING"],
+      enum: ["PAID", "PARTIAL", "PENDING", "SETTLED"],
       default: "PENDING",
     },
 
@@ -193,6 +254,11 @@ const purchaseSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+purchaseSchema.index(
+  { user: 1, creationKey: 1 },
+  { unique: true, partialFilterExpression: { creationKey: { $type: "string" } } }
 );
 
 module.exports = mongoose.model("Purchase", purchaseSchema);

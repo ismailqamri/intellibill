@@ -7,7 +7,10 @@ const {
   getPurchaseReport,
 } = require("../controllers/reports/purchaseReportController");
 
+const { protect } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/rbacMiddleware");
+
 // Get Purchase Report
-router.get("/purchases", getPurchaseReport);
+router.get("/purchases", protect, requirePermission("reports:read"), getPurchaseReport);
 
 module.exports = router;
