@@ -1,3 +1,5 @@
+![IntelliBill ERP — GST Billing, Inventory & Accounting ERP](docs/images/intellibill-banner.jpg)
+
 # IntelliBill ERP
 
 A GST-enabled ERP and billing system for wholesalers, distributors, retailers, supermarkets, medical stores and trading businesses. IntelliBill brings billing, inventory, purchases, accounting, customer/supplier management and reporting into a single application.
@@ -7,6 +9,8 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 ---
 
 ## Features
+
+![IntelliBill ERP Workflow — POS Invoicing, Inventory Management, Accounting Ledger, and Business Analytics](docs/images/erp-workflow.jpg)
 
 ### Sales
 - GST invoice creation with multiple items and MRP-inclusive pricing (GST is extracted automatically)
@@ -35,6 +39,9 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 - Payments, advances and returns automatically post to the ledger
 
 ### WhatsApp Agent (Zero API Cost)
+
+![Automated GST Invoice Delivery and Sales Analytics](docs/images/whatsapp-billing-analytics.jpg)
+
 - Direct GST Invoice PDF delivery and buyer payment reminders via QR-linked WhatsApp Web (`@whiskeysockets/baileys`) with ₹0 Meta Cloud API cost
 - Free `wa.me` click-to-chat message previews and fallback links
 - Serialized anti-spam pacing, weekly IST deduplication, dry-run reminder sweeps, and live delivery/read receipt tracking
