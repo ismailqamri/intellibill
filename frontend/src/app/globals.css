@@ -434,6 +434,81 @@
   grid-column: span 3;
 }
 
+.settings-logo-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ib-ink, #1c2321);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.settings-logo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-upload-button,
+.settings-clear-button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings-upload-button {
+  flex-direction: row !important;
+  gap: 0 !important;
+  border: 1px solid var(--ib-primary, #1f3a46);
+  background: var(--ib-primary, #1f3a46);
+  color: #fff !important;
+}
+
+.settings-clear-button {
+  border: 1px solid #d8d3c8;
+  background: #fff;
+  color: var(--ib-ink, #1c2321);
+}
+
+.settings-logo-hint {
+  color: var(--ib-ink-soft, #5b6560);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.settings-logo-preview-box {
+  display: flex;
+  align-items: center;
+  min-height: 76px;
+  padding: 12px 14px;
+  border: 1px dashed #d8d3c8;
+  border-radius: 8px;
+  background: var(--ib-bg, #f6f4ef);
+}
+
+.settings-logo-preview-box img {
+  max-width: 140px;
+  max-height: 56px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.settings-logo-preview-error {
+  margin: 0;
+  color: var(--ib-bad, #b42318);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
 .settings-actions {
   display: flex;
   justify-content: flex-end;
@@ -4465,6 +4540,36 @@ html[data-theme="dark"] .accounting-modal-backdrop {
   color: #7a4b0a;
 }
 
+.pos-sales-header-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pos-company-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--ib-line, #e7e3d9);
+  border-radius: 10px;
+  background: var(--ib-surface, #fff);
+}
+
+.pos-company-badge strong {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: var(--ib-ink, #1c2321);
+}
+
+.pos-company-badge span {
+  display: block;
+  font-size: 11px;
+  color: var(--ib-ink-soft, #5b6560);
+}
+
 .shortcut-hints {
   display: flex;
   flex-wrap: wrap;
@@ -5474,7 +5579,37 @@ html[data-theme="dark"] .accounting-modal-backdrop {
     align-items: stretch;
   }
 
-  .shortcut-hints {
+  .pos-sales-header-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pos-company-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--ib-line, #e7e3d9);
+  border-radius: 10px;
+  background: var(--ib-surface, #fff);
+}
+
+.pos-company-badge strong {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: var(--ib-ink, #1c2321);
+}
+
+.pos-company-badge span {
+  display: block;
+  font-size: 11px;
+  color: var(--ib-ink-soft, #5b6560);
+}
+
+.shortcut-hints {
     justify-content: flex-start;
   }
 

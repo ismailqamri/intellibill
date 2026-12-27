@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getAuthToken } from "@/lib/auth";
 
@@ -220,6 +220,49 @@ function validateForm(form: CompanySettingsForm) {
   return "";
 }
 
+async function encodeLogoFile(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please select a PNG, JPG, or WebP image file.");
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Logo file must be 5 MB or smaller.");
+  }
+
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read selected logo file."));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Selected file could not be decoded as an image."));
+    image.src = rawDataUrl;
+  });
+
+  const maxSide = 280;
+  const scale = Math.min(1, maxSide / (img.naturalWidth || 1), maxSide / (img.naturalHeight || 1));
+  const width = Math.max(1, Math.round((img.naturalWidth || maxSide) * scale));
+  const height = Math.max(1, Math.round((img.naturalHeight || maxSide) * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Could not prepare image canvas for logo upload.");
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const png = canvas.toDataURL("image/png");
+  if (png.length <= 180_000) {
+    return png;
+  }
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
 export default function CompanySettingsPage() {
   const router = useRouter();
   const [form, setForm] = useState<CompanySettingsForm>(emptyForm);
@@ -227,6 +270,7 @@ export default function CompanySettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [logoPreviewError, setLogoPreviewError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -282,6 +326,9 @@ export default function CompanySettingsPage() {
   }, [router]);
 
   function updateField(name: keyof CompanySettingsForm, value: string) {
+    if (name === "logoUrl") {
+      setLogoPreviewError(false);
+    }
     setForm((previous) => ({
       ...previous,
       [name]: value,
@@ -332,7 +379,13 @@ export default function CompanySettingsPage() {
       }
 
       setForm(normalizeSettings(data.settings));
+      setLogoPreviewError(false);
       setMessage("Company settings saved successfully.");
+      window.dispatchEvent(
+        new CustomEvent("intellibill:company-settings-updated", {
+          detail: data.settings,
+        })
+      );
     } catch (settingsError) {
       setError(
         settingsError instanceof Error
@@ -341,6 +394,26 @@ export default function CompanySettingsPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      setError("");
+      const dataUrl = await encodeLogoFile(file);
+      setLogoPreviewError(false);
+      setForm((previous) => ({ ...previous, logoUrl: dataUrl }));
+      setMessage("Logo loaded. Click Save Changes to apply it across invoices and the topbar.");
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Could not process the selected logo image."
+      );
     }
   }
 
@@ -411,6 +484,53 @@ export default function CompanySettingsPage() {
                     )}
                   </label>
                 ))}
+
+                {section.title === "Business Information" && (
+                  <div className="settings-wide-field settings-logo-preview">
+                    <span>Business Logo Upload &amp; Preview</span>
+                    <div className="settings-logo-toolbar">
+                      <label className="settings-upload-button">
+                        Upload Logo File
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleLogoFileChange}
+                          hidden
+                        />
+                      </label>
+                      {form.logoUrl.trim() && (
+                        <button
+                          type="button"
+                          className="settings-clear-button"
+                          onClick={() => updateField("logoUrl", "")}
+                        >
+                          Remove Logo
+                        </button>
+                      )}
+                      <small className="settings-logo-hint">
+                        Upload PNG/JPG/WebP or paste an image URL above. Used in the topbar, billing headers, and GST invoice PDFs.
+                      </small>
+                    </div>
+                    {form.logoUrl.trim() && (
+                      <div className="settings-logo-preview-box">
+                        {!logoPreviewError ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={form.logoUrl.trim()}
+                            alt="Business logo preview"
+                            onError={() => setLogoPreviewError(true)}
+                          />
+                        ) : (
+                          <p className="settings-logo-preview-error">
+                            Could not load preview from this URL. Make sure it
+                            is a direct public PNG, JPG, or WebP image link, or
+                            upload a logo file directly.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </section>
           ))}

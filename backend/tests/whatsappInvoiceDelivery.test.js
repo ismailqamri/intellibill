@@ -181,6 +181,14 @@ test('existing GST renderer generates real PDF bytes server-side', async () => {
     assert.ok(result.pdf.length > 1000);
     assert.equal(result.filename, 'Invoice-PDF-TEST.pdf');
     assert.ok(result.pdf.toString('latin1').includes('PDF TEST SELLER'));
+    const zlib = require('node:zlib');
+    const crcTable = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
+    const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const tb = Buffer.from(t); const cb = Buffer.alloc(4); cb.writeUInt32BE(crc(Buffer.concat([tb, d]))); return Buffer.concat([l, tb, d, cb]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(2, 0); ihdr.writeUInt32BE(1, 4); ihdr[8] = 8; ihdr[9] = 2;
+    const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.from([0, 255, 0, 0, 0, 255, 0]))), chunk('IEND', Buffer.alloc(0))]);
+    const withLogo = await renderSavedInvoicePdf({ invoiceNumber: 'PDF-LOGO', items: [{ productName: 'Soap', hsnCode: '1234', quantity: 1, rate: 30, gstRate: 5, amount: 30 }], taxableAmount: 28.57, cgst: .72, sgst: .71, totalTax: 1.43, grandTotal: 30 }, { companyName: 'PDF LOGO SELLER', logoUrl: `data:image/png;base64,${png.toString('base64')}` });
+    assert.ok(withLogo.pdf.toString('latin1').includes('/Subtype /Image'));
 });
 function webhookHarness() {
     const jobs = [{ _id: ID, user: USER, mode: 'test', recipient: '919876543210', phoneNumberId: '123', businessAccountId: '456', status: 'queued', outcome: 'accepted', dispatchStartedAt: new Date(), messageId: 'wamid.INVOICE_MOCK' }], events = [], stops = [];

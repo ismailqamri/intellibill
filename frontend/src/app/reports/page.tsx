@@ -272,18 +272,28 @@ export default function ReportsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="reports-refresh-btn"
-          onClick={fetchReports}
-          disabled={loading}
-        >
-          <RefreshCw
-            size={16}
-            className={loading ? "reports-spin" : ""}
-          />
-          Refresh
-        </button>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+          <Link
+            href="/sales-prediction"
+            className="reports-refresh-btn"
+            style={{ textDecoration: "none" }}
+          >
+            <TrendingUp size={16} />
+            Sales Prediction
+          </Link>
+          <button
+            type="button"
+            className="reports-refresh-btn"
+            onClick={fetchReports}
+            disabled={loading}
+          >
+            <RefreshCw
+              size={16}
+              className={loading ? "reports-spin" : ""}
+            />
+            Refresh
+          </button>
+        </div>
       </div>
 
       <section className="reports-filter-card">

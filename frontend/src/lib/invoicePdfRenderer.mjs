@@ -157,7 +157,127 @@ function buyerLines(invoice) {
         safe(customer.state) ? `State Name : ${safe(customer.state)}` : "",
     ].filter(Boolean);
 }
-function drawTopSection(doc, invoice, settings) {
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const LOGO_FETCH_TIMEOUT_MS = 4000;
+function decodeBase64Bytes(base64) {
+    const clean = base64.replace(/\s+/g, "");
+    if (typeof Buffer !== "undefined") {
+        return new Uint8Array(Buffer.from(clean, "base64"));
+    }
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+}
+function parseDataUrlImage(url) {
+    const match = /^data:image\/(png|jpe?g|webp);base64,(.+)$/i.exec(url);
+    if (!match)
+        return null;
+    const bytes = decodeBase64Bytes(match[2]);
+    if (!bytes.length || bytes.length > MAX_LOGO_BYTES)
+        return null;
+    return bytes;
+}
+function isFetchableLogoUrl(url) {
+    if (/^https?:\/\//i.test(url))
+        return true;
+    return typeof window !== "undefined" && url.startsWith("/");
+}
+async function loadLogoViaCanvas(url) {
+    if (typeof Image === "undefined" || typeof document === "undefined")
+        return null;
+    return new Promise((resolve) => {
+        const img = new Image();
+        let settled = false;
+        const finish = (result) => {
+            if (settled)
+                return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(result);
+        };
+        const timer = setTimeout(() => finish(null), LOGO_FETCH_TIMEOUT_MS);
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+            try {
+                const width = img.naturalWidth || img.width;
+                const height = img.naturalHeight || img.height;
+                if (!width || !height) {
+                    finish(null);
+                    return;
+                }
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d");
+                if (!ctx) {
+                    finish(null);
+                    return;
+                }
+                ctx.drawImage(img, 0, 0);
+                const dataUrl = canvas.toDataURL("image/png");
+                finish(parseDataUrlImage(dataUrl));
+            }
+            catch {
+                finish(null);
+            }
+        };
+        img.onerror = () => finish(null);
+        img.src = url;
+    });
+}
+async function fetchLogoBytes(url) {
+    const dataBytes = parseDataUrlImage(url);
+    if (dataBytes)
+        return dataBytes;
+    if (isFetchableLogoUrl(url) && typeof fetch === "function") {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), LOGO_FETCH_TIMEOUT_MS) : null;
+        try {
+            const response = await fetch(url, controller ? { signal: controller.signal } : undefined);
+            if (response.ok) {
+                const buffer = await response.arrayBuffer();
+                if (buffer.byteLength > 0 && buffer.byteLength <= MAX_LOGO_BYTES) {
+                    return new Uint8Array(buffer);
+                }
+            }
+        }
+        catch {
+            // Fall back to canvas loading in the browser, or omit the logo if unreachable.
+        }
+        finally {
+            if (timer)
+                clearTimeout(timer);
+        }
+    }
+    return loadLogoViaCanvas(url);
+}
+async function loadLogoImage(doc, logoUrl) {
+    const url = safe(logoUrl);
+    if (!url)
+        return null;
+    try {
+        const bytes = await fetchLogoBytes(url);
+        if (!bytes)
+            return null;
+        const props = doc.getImageProperties(bytes);
+        if (!props || !props.width || !props.height)
+            return null;
+        const format = String(props.fileType || "PNG").toUpperCase();
+        return {
+            bytes,
+            format: format === "JPG" ? "JPEG" : format,
+            width: props.width,
+            height: props.height,
+        };
+    }
+    catch {
+        return null;
+    }
+}
+function drawTopSection(doc, invoice, settings, logo) {
     const x = MARGIN_X;
     const y = TOP_Y;
     const height = 230;
@@ -171,11 +291,45 @@ function drawTopSection(doc, invoice, settings) {
     doc.line(x + leftWidth, y, x + leftWidth, y + height);
     doc.line(x, y + sellerHeight, x + leftWidth, y + sellerHeight);
     doc.line(x + leftWidth + rightColumnWidth, y, x + leftWidth + rightColumnWidth, y + height - 70);
-    doc.setFontSize(9.5);
-    sellerLines(settings).forEach((line, index) => {
-        doc.setFont("helvetica", index === 0 ? "bold" : "normal");
-        text(doc, line, x + 3, y + 14 + index * 10);
-    });
+    if (logo) {
+        const maxW = 48;
+        const maxH = 44;
+        const scale = Math.min(maxW / logo.width, maxH / logo.height);
+        const drawW = logo.width * scale;
+        const drawH = logo.height * scale;
+        const logoX = x + leftWidth - drawW - 6;
+        const logoY = y + 6 + (maxH - drawH) / 2;
+        try {
+            doc.addImage(logo.bytes, logo.format, logoX, logoY, drawW, drawH);
+        }
+        catch {
+            // Skip image if jsPDF rejects the decoded payload.
+        }
+        doc.setFontSize(9.5);
+        const renderedLines = [];
+        sellerLines(settings).forEach((line, index) => {
+            doc.setFont("helvetica", index === 0 ? "bold" : "normal");
+            const approxY = y + 14 + renderedLines.length * 9.5;
+            const maxTextWidth = approxY <= y + 54 ? leftWidth - maxW - 14 : leftWidth - 8;
+            const wrapped = doc.splitTextToSize(line, maxTextWidth);
+            wrapped.forEach((part) => {
+                renderedLines.push({ text: part, bold: index === 0 });
+            });
+        });
+        const lineStep = renderedLines.length > 7 ? 9 : 10;
+        const maxLines = Math.floor((sellerHeight - 14) / lineStep) + 1;
+        renderedLines.slice(0, maxLines).forEach((item, index) => {
+            doc.setFont("helvetica", item.bold ? "bold" : "normal");
+            text(doc, item.text, x + 3, y + 14 + index * lineStep);
+        });
+    }
+    else {
+        doc.setFontSize(9.5);
+        sellerLines(settings).forEach((line, index) => {
+            doc.setFont("helvetica", index === 0 ? "bold" : "normal");
+            text(doc, line, x + 3, y + 14 + index * 10);
+        });
+    }
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
     buyerLines(invoice).forEach((line, index) => {
@@ -437,9 +591,10 @@ function drawComputerNote(doc) {
     doc.setFontSize(9);
     text(doc, "This is a Computer Generated Invoice", PAGE_WIDTH / 2, NOTE_Y, { align: "center" });
 }
-function drawTraditionalInvoice(doc, invoice, settings) {
+async function drawTraditionalInvoice(doc, invoice, settings) {
+    const logo = await loadLogoImage(doc, settings?.logoUrl);
     setBaseStyle(doc);
-    drawTopSection(doc, invoice, settings);
+    drawTopSection(doc, invoice, settings, logo);
     const afterItems = drawItemsAndTotals(doc, invoice);
     const afterWords = drawAmountWords(doc, invoice, afterItems);
     const afterGst = drawGstSummary(doc, invoice, afterWords);
@@ -460,7 +615,7 @@ function drawTraditionalInvoice(doc, invoice, settings) {
         });
     }
 }
-export function createInvoicePdf(invoice, settings) {
+export async function createInvoicePdf(invoice, settings) {
     const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "portrait" });
     const invoiceNumber = safe(invoice.invoiceNumber) || "Invoice";
     const filename = `Invoice-${sanitizeFilePart(invoiceNumber)}.pdf`;
@@ -469,6 +624,6 @@ export function createInvoicePdf(invoice, settings) {
         subject: `Tax invoice ${invoiceNumber}`,
         author: companyName(settings),
     });
-    drawTraditionalInvoice(doc, invoice, settings);
+    await drawTraditionalInvoice(doc, invoice, settings);
     return { blob: doc.output("blob"), filename };
 }

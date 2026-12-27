@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { openInvoicePdf, PdfInvoice, PdfCompanySettings } from "@/lib/invoicePdf";
 import InvoicePaymentPanel from "@/components/invoice/InvoicePaymentPanel";
+import CompanyLogoMark from "@/components/CompanyLogoMark";
 import styles from "../../whatsapp/whatsapp.module.css";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
 type Delivery = {
@@ -117,14 +118,30 @@ export default function InvoiceDetailsPage() {
     const optedIn = data.consent?.optedIn && data.consent.numberMatches && !data.consent.optedOutAt;
     const duplicate = data.deliveries.some(d => d.mode === data.mode && d.outcome !== "skipped");
     return <main className={styles.page}>
-  <header className={styles.header}><div><div className={styles.eyebrow}>SAVED GST INVOICE</div><h1>{data.invoice.invoiceNumber}</h1><p>{data.invoice.customer?.name || data.invoice.customerName || "Walk-in customer"}</p></div><Link href="/sales">Back to sales</Link></header>
+  <header className={styles.header}>
+    <div className={styles.headerMain}>
+      {data.settings?.companyName && (
+        <div className={styles.companyBadge}>
+          <CompanyLogoMark logoUrl={data.settings.logoUrl} companyName={data.settings.companyName} size={34} />
+          <div>
+            <strong>{data.settings.companyName}</strong>
+            {(data.settings.gstin || data.settings.gstNumber) && (
+              <span>GSTIN: {data.settings.gstin || data.settings.gstNumber}</span>
+            )}
+          </div>
+        </div>
+      )}
+      <div><div className={styles.eyebrow}>SAVED GST INVOICE</div><h1>{data.invoice.invoiceNumber}</h1><p>{data.invoice.customer?.name || data.invoice.customerName || "Walk-in customer"}</p></div>
+    </div>
+    <Link href="/sales">Back to sales</Link>
+  </header>
   {error && <div className={styles.error} role="alert">{error}</div>}{notice && <div className={styles.notice} role="status">{notice}</div>}
   <InvoicePaymentPanel invoiceId={id} />
   <section className={styles.card}><h2>Invoice items</h2>
    <div className={styles.tableWrap}><table><thead><tr><th>Item</th><th>HSN</th><th>Quantity</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{data.invoice.items?.map((item, index) => <tr key={index}><td>{item.productName}</td><td>{item.hsnCode}</td><td>{item.quantity}</td><td>{money(item.rate)}</td><td>{money(item.amount)}</td></tr>)}</tbody></table></div>
-   <button disabled={!data.settings || busy} onClick={() => { try {
+   <button disabled={!data.settings || busy} onClick={async () => { try {
         if (data.settings)
-            openInvoicePdf(data.invoice, data.settings);
+            await openInvoicePdf(data.invoice, data.settings);
     }
     catch (e) {
         setError(e instanceof Error ? e.message : "PDF failed.");

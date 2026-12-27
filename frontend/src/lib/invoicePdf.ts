@@ -69,22 +69,28 @@ export function createInvoicePdf(invoice: PdfInvoice, settings: PdfCompanySettin
   return renderInvoicePdf(invoice, settings);
 }
 
-export function openInvoicePdf(invoice: PdfInvoice, settings: PdfCompanySettings, targetWindow?: Window | null) {
-  const { blob, filename } = createInvoicePdf(invoice, settings);
-  const url = URL.createObjectURL(blob);
+export async function openInvoicePdf(invoice: PdfInvoice, settings: PdfCompanySettings, targetWindow?: Window | null) {
   const opened = targetWindow || window.open("", "_blank");
 
   if (!opened) {
-    URL.revokeObjectURL(url);
     throw new Error("The browser blocked the PDF tab. Please allow pop-ups for this site and try again.");
   }
 
   opened.opener = null;
   try {
-    opened.document.title = filename;
-  } catch {
-    // The PDF still opens even when the browser does not allow setting the tab title.
+    const { blob, filename } = await createInvoicePdf(invoice, settings);
+    const url = URL.createObjectURL(blob);
+    try {
+      opened.document.title = filename;
+    } catch {
+      // The PDF still opens even when the browser does not allow setting the tab title.
+    }
+    opened.location.href = url;
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) {
+    if (!targetWindow) {
+      opened.close();
+    }
+    throw error;
   }
-  opened.location.href = url;
-  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

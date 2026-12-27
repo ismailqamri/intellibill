@@ -14,10 +14,15 @@ import {
 import {
   canAccessRoute,
   getUserInitials,
+  hasPermission,
   normalizeRole,
   ROLE_LABELS,
   type UserRole,
 } from "@/lib/rbac";
+import CompanyLogoMark from "@/components/CompanyLogoMark";
+import IntelliBillLogo from "@/components/IntelliBillLogo";
+import GlobalSearchModal from "@/components/GlobalSearchModal";
+import type { GlobalSearchPage } from "@/lib/globalSearch";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
@@ -30,17 +35,18 @@ const navigation = [
   { label: "Credit Bills", path: "/credit-bills", icon: "credit" },
   { label: "Purchases", path: "/purchases", icon: "purchases" },
   { label: "Inventory", path: "/inventory", icon: "inventory" },
-  { label: "Procurement", path: "/procurement", icon: "reports" },
+  { label: "Procurement", path: "/procurement", icon: "procurement" },
   { label: "Customers", path: "/customers", icon: "customers" },
   { label: "Suppliers", path: "/suppliers", icon: "suppliers" },
-  { label: "Expenses", path: "/expenses", icon: "accounting" },
+  { label: "Expenses", path: "/expenses", icon: "expenses" },
   { label: "Accounting", path: "/accounting", icon: "accounting" },
+  { label: "Sales Prediction", path: "/sales-prediction", icon: "trending" },
   { label: "Reports", path: "/reports", icon: "reports" },
-  { label: "WhatsApp Agent", path: "/whatsapp-agent", icon: "bell" },
-  { label: "WhatsApp Diagnostic", path: "/whatsapp-diagnostic", icon: "settings" },
+  { label: "WhatsApp Agent", path: "/whatsapp-agent", icon: "whatsapp" },
+  { label: "WhatsApp Diagnostic", path: "/whatsapp-diagnostic", icon: "diagnostic" },
   { label: "WhatsApp Reminders", path: "/whatsapp", icon: "bell" },
   { label: "Users & Roles", path: "/users", icon: "shield" },
-  { label: "Company Profile", path: "/settings", icon: "settings" },
+  { label: "Company Profile", path: "/settings", icon: "company" },
 ];
 
 function Icon({ name }: { name: string }) {
@@ -65,8 +71,10 @@ function Icon({ name }: { name: string }) {
 
     case "sales":
       return (
-        <svg {...common}>
-          <path d="M3 12h4l3-8 4 16 3-8h4" />
+        <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6" />
+          <path d="M8 9h2M8 13h8M8 17h5" />
         </svg>
       );
 
@@ -97,6 +105,16 @@ function Icon({ name }: { name: string }) {
         </svg>
       );
 
+    case "procurement":
+      return (
+        <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="8" y="2" width="8" height="4" rx="1" />
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <path d="M9 12l2 2 4-4" />
+          <path d="M9 17h6" />
+        </svg>
+      );
+
     case "customers":
       return (
         <svg {...common}>
@@ -109,9 +127,20 @@ function Icon({ name }: { name: string }) {
 
     case "suppliers":
       return (
-        <svg {...common}>
-          <rect x="3" y="10" width="18" height="10" rx="1.5" />
-          <path d="M7 10V6a5 5 0 0 1 10 0v4" />
+        <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 17V5a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1.3" />
+          <path d="M8.7 17h6.6" />
+          <path d="M14 9h4.5L22 13v3a1 1 0 0 1-1 1h-1.3" />
+          <circle cx="6.5" cy="17" r="2.2" />
+          <circle cx="17.5" cy="17" r="2.2" />
+        </svg>
+      );
+
+    case "expenses":
+      return (
+        <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5" />
+          <path d="M16 14h5v-3h-5a1.5 1.5 0 0 0 0 3z" />
         </svg>
       );
 
@@ -127,6 +156,14 @@ function Icon({ name }: { name: string }) {
         <svg {...common}>
           <path d="M4 19V9M11 19V4M18 19v-6" />
           <path d="M2 19h20" />
+        </svg>
+      );
+
+    case "trending":
+      return (
+        <svg {...common}>
+          <path d="M3 17l6-6 4 4 8-8" />
+          <path d="M14 7h7v7" />
         </svg>
       );
 
@@ -176,6 +213,40 @@ function Icon({ name }: { name: string }) {
         </svg>
       );
 
+    case "whatsapp":
+      return (
+        <svg
+          {...common}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21z" />
+          <path
+            d="M8.3 9.6Q8.3 8.4 9.5 8.4H10.2Q10.6 8.4 10.8 8.8L11.3 10.2Q11.4 10.6 11.1 10.9L10.4 11.5Q11.0 13.0 12.5 13.6L13.1 12.9Q13.4 12.6 13.8 12.7L15.2 13.2Q15.6 13.4 15.6 13.8V14.5Q15.6 15.7 14.4 15.7Q8.3 15.7 8.3 9.6Z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </svg>
+      );
+
+    case "diagnostic":
+      return (
+        <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M7 12h2.5l1.5-4 2 8 1.5-4H17" />
+        </svg>
+      );
+
+    case "company":
+      return (
+        <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 21h18" />
+          <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16" />
+          <path d="M9 7h2M13 7h2M9 11h2M13 11h2" />
+          <path d="M10 21v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5" />
+        </svg>
+      );
+
     case "shield":
       return (
         <svg {...common}>
@@ -209,10 +280,15 @@ export default function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [userName, setUserName] = useState("");
   const [userRole, setUserRole] = useState<UserRole>("staff");
+  const [companyBrand, setCompanyBrand] = useState<{
+    companyName: string;
+    logoUrl: string;
+  }>({ companyName: "", logoUrl: "" });
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("intellibill-theme");
@@ -241,7 +317,23 @@ export default function AppShell({
 
   useEffect(() => {
     setMobileOpen(false);
+    setSearchOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (!isAuthorized || publicPaths.has(pathname)) return;
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if (event.key === "Escape") {
+        setSearchOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isAuthorized, pathname]);
 
   useEffect(() => {
     if (publicPaths.has(pathname)) {
@@ -305,6 +397,68 @@ export default function AppShell({
     };
   }, [pathname, router]);
 
+  useEffect(() => {
+    if (!isAuthorized || publicPaths.has(pathname)) {
+      return;
+    }
+
+    const token = getAuthToken();
+    if (!token) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadCompanyBrand = () => {
+      fetch(`${API_URL}/settings`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      })
+        .then(async (response) => {
+          const data = await response.json().catch(() => null);
+          if (!cancelled && response.ok && data?.settings) {
+            setCompanyBrand({
+              companyName: String(data.settings.companyName || "").trim(),
+              logoUrl: String(data.settings.logoUrl || "").trim(),
+            });
+          }
+        })
+        .catch(() => {
+          // Keep shell resilient if settings cannot be loaded.
+        });
+    };
+
+    loadCompanyBrand();
+
+    const handleSettingsUpdated = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ companyName?: string; logoUrl?: string }>
+      ).detail;
+      if (detail) {
+        setCompanyBrand({
+          companyName: String(detail.companyName || "").trim(),
+          logoUrl: String(detail.logoUrl || "").trim(),
+        });
+      } else {
+        loadCompanyBrand();
+      }
+    };
+
+    window.addEventListener(
+      "intellibill:company-settings-updated",
+      handleSettingsUpdated
+    );
+    return () => {
+      cancelled = true;
+      window.removeEventListener(
+        "intellibill:company-settings-updated",
+        handleSettingsUpdated
+      );
+    };
+  }, [isAuthorized, pathname]);
+
   if (publicPaths.has(pathname)) {
     return <>{children}</>;
   }
@@ -324,6 +478,21 @@ export default function AppShell({
   const visibleNavigation = navigation.filter((item) =>
     canAccessRoute(userRole, item.path)
   );
+  const searchablePages: GlobalSearchPage[] = [
+    ...visibleNavigation.map((item) => ({
+      label: item.label,
+      path: item.path,
+    })),
+    ...(hasPermission(userRole, "sales:create")
+      ? [
+          {
+            label: "New Invoice",
+            path: "/sales/new",
+            keywords: ["create invoice", "bill", "pos", "sale"],
+          },
+        ]
+      : []),
+  ];
   const routeAllowed = canAccessRoute(userRole, pathname);
 
   const active = navigation.find(
@@ -367,7 +536,13 @@ export default function AppShell({
     >
       <aside className="ib-sidebar">
         <div className="ib-brand">
-          <div className="ib-brand-mark">IB</div>
+          <div className="ib-brand-mark">
+            <IntelliBillLogo
+              size={22}
+              primaryColor="#FFFFFF"
+              accentColor="#1F3A46"
+            />
+          </div>
 
           <div className="ib-brand-text">
             <b>IntelliBill</b>
@@ -457,13 +632,53 @@ export default function AppShell({
             </div>
           </div>
 
-          <div className="ib-search">
+          <button
+            type="button"
+            className="ib-search"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search invoices, customers, products, and pages"
+          >
             <Icon name="search" />
             <span>Search invoices, customers…</span>
-            <kbd>⌘K</kbd>
-          </div>
+            <kbd>Ctrl K</kbd>
+          </button>
 
           <div className="ib-top-actions">
+            {companyBrand.companyName &&
+              (hasPermission(userRole, "settings:write") ? (
+                <button
+                  type="button"
+                  className="ib-company-pill ib-company-pill-btn"
+                  onClick={() => navigate("/settings")}
+                  title={`Active business: ${companyBrand.companyName} (Open Company Profile)`}
+                >
+                  <CompanyLogoMark
+                    logoUrl={companyBrand.logoUrl}
+                    companyName={companyBrand.companyName}
+                    size={24}
+                  />
+                  <span className="ib-company-pill-text">
+                    <b>{companyBrand.companyName}</b>
+                    <small>Active Business</small>
+                  </span>
+                </button>
+              ) : (
+                <div
+                  className="ib-company-pill"
+                  title={`Active business: ${companyBrand.companyName}`}
+                >
+                  <CompanyLogoMark
+                    logoUrl={companyBrand.logoUrl}
+                    companyName={companyBrand.companyName}
+                    size={24}
+                  />
+                  <span className="ib-company-pill-text">
+                    <b>{companyBrand.companyName}</b>
+                    <small>Active Business</small>
+                  </span>
+                </div>
+              ))}
+
             <button
               className="ib-icon-btn"
               type="button"
@@ -551,6 +766,14 @@ export default function AppShell({
           )}
         </div>
       </main>
+
+      {searchOpen && (
+        <GlobalSearchModal
+          onClose={() => setSearchOpen(false)}
+          userRole={userRole}
+          pages={searchablePages}
+        />
+      )}
     </div>
   );
 }

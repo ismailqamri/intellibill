@@ -3,6 +3,7 @@
 import { parseSupplierList } from "@/lib/supplierResponses";
 import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
 import { useHasPermission } from "@/lib/usePermission";
+import { useGlobalSearchSync } from "@/hooks/useGlobalSearchSync";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Supplier = {
@@ -95,6 +96,7 @@ export default function SuppliersPage() {
   const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState("");
+  useGlobalSearchSync("/suppliers", setSearch);
 
   const [showForm, setShowForm] = useState(false);
   const [editingSupplier, setEditingSupplier] =

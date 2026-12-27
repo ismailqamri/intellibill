@@ -2,6 +2,7 @@
 
 import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
 import { useHasPermission } from "@/lib/usePermission";
+import { useGlobalSearchSync } from "@/hooks/useGlobalSearchSync";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Customer = {
@@ -79,6 +80,7 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState("");
+  useGlobalSearchSync("/customers", setSearch);
 
   const [showForm, setShowForm] = useState(false);
   const [editingCustomer, setEditingCustomer] =

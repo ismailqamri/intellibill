@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import PurchasePayments, { PurchasePaymentHistory, type PurchasePayment, type PaymentBill, type SettlementAdjustment } from "@/components/purchases/PurchasePayments";
 import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
+import { useGlobalSearchSync } from "@/hooks/useGlobalSearchSync";
 import PurchaseProductPicker, { type PurchaseProduct as Product } from "@/components/purchases/PurchaseProductPicker";
 import { matchPurchaseProducts, productNameKey } from "@/lib/purchaseProductMatch";
 import { purchaseLineAmounts, purchaseMoneyInput, purchaseTotals, purchaseUnits, reconcileSupplierPayable, type PurchaseCharge } from "@/lib/purchaseMath.mjs";
@@ -155,6 +156,7 @@ export default function PurchasesPage() {
   const [showNewSupplier, setShowNewSupplier] = useState(false);
 
   const [search, setSearch] = useState("");
+  useGlobalSearchSync("/purchases", setSearch);
 
   // =====================================================
   // PURCHASE DETAILS

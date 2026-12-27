@@ -10,6 +10,7 @@ import NewProductDrawer, { NewProductForm } from "@/components/invoice/NewProduc
 import SummaryPanel from "@/components/invoice/SummaryPanel";
 import { InvoiceCustomer, InvoiceProduct, useInvoice } from "@/hooks/useInvoice";
 import { openInvoicePdf, PdfCompanySettings, PdfInvoice } from "@/lib/invoicePdf";
+import CompanyLogoMark from "@/components/CompanyLogoMark";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
 
@@ -79,6 +80,7 @@ export default function NewInvoicePage() {
   const [message, setMessage] = useState("");
   const [savedInvoiceId, setSavedInvoiceId] = useState("");
   const [error, setError] = useState("");
+  const [companySettings, setCompanySettings] = useState<PdfCompanySettings | null>(null);
   const saveInProgress = useRef(false);
   const productInputRef = useRef<HTMLInputElement | null>(null);
   const quantityRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -108,6 +110,11 @@ export default function NewInvoicePage() {
       if (!customersResponse.ok) throw new Error(customersData.message || "Failed to load customers");
       setCustomers((customersData.customers || customersData.data || []).map(normalizeCustomer));
       setProducts(productList);
+      loadCompanySettings(token)
+        .then((settings) => setCompanySettings(settings))
+        .catch(() => {
+          // Optional header branding on New Sale; print flow still validates settings explicitly.
+        });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load data");
     } finally {
@@ -234,7 +241,7 @@ export default function NewInvoicePage() {
       if (mode === "print") {
         try {
           const settings = await loadCompanySettings(token);
-          openInvoicePdf(savedInvoice, settings, pdfWindow);
+          await openInvoicePdf(savedInvoice, settings, pdfWindow);
           pdfWindow = null;
           setMessage(`Invoice saved successfully${invoiceNumber ? `: ${invoiceNumber}` : ""}. PDF opened in a new tab.`);
           resetInvoiceForm();
@@ -303,9 +310,26 @@ export default function NewInvoicePage() {
             <div className="title-row"><h1>New invoice</h1></div>
             <p>Build a GST-inclusive invoice quickly from customer, product and payment details.</p>
           </div>
-          <div className="shortcut-hints" aria-label="Keyboard shortcuts">
-            <span>F2 Find product</span>
-            <span>Ctrl/Cmd + S Save</span>
+          <div className="pos-sales-header-meta">
+            {companySettings?.companyName && (
+              <div className="pos-company-badge">
+                <CompanyLogoMark
+                  logoUrl={companySettings.logoUrl}
+                  companyName={companySettings.companyName}
+                  size={30}
+                />
+                <div>
+                  <strong>{companySettings.companyName}</strong>
+                  {(companySettings.gstin || companySettings.gstNumber) && (
+                    <span>GSTIN: {companySettings.gstin || companySettings.gstNumber}</span>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="shortcut-hints" aria-label="Keyboard shortcuts">
+              <span>F2 Find product</span>
+              <span>Ctrl/Cmd + S Save</span>
+            </div>
           </div>
         </header>
         {message && <div className="success-message" role="status">{message}</div>}

@@ -248,4 +248,4 @@ Upcoming work includes: finishing the Purchases UI, PDF generation (invoice, pur
 
 ## License
 
-ISC. Add a `LICENSE` file to the repository if you plan to distribute the project.
+Licensed under the [MIT License](LICENSE).

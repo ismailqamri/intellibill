@@ -106,6 +106,7 @@ export const ROUTE_REQUIRED_PERMISSION: ReadonlyArray<{
   { prefix: "/settings", permission: "settings:write" },
   { prefix: "/whatsapp-diagnostic", permission: "whatsapp:diagnostic" },
   { prefix: "/accounting", permission: "accounting:read" },
+  { prefix: "/sales-prediction", permission: "reports:read" },
   { prefix: "/reports", permission: "reports:read" },
   { prefix: "/expenses", permission: "expenses:read" },
   { prefix: "/procurement", permission: "procurement:read" },

@@ -74,7 +74,7 @@ export default function InvoiceHistory({ credit = false }: { credit?: boolean })
     try {
       const [invoiceData, settingsData] = await Promise.all([request(`/invoices/${id}`), request("/settings")]);
       if (!settingsData.settings) throw new Error("Company settings are required to download an invoice.");
-      const { blob, filename } = createInvoicePdf(invoiceData.invoice, settingsData.settings);
+      const { blob, filename } = await createInvoicePdf(invoiceData.invoice, settingsData.settings);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a"); anchor.href = url; anchor.download = filename;
       document.body.appendChild(anchor); anchor.click(); anchor.remove();

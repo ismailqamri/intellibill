@@ -1,5 +1,9 @@
 .page { display:grid; gap:22px; color:var(--ib-ink); max-width:1500px; margin:auto; }
 .header,.sectionTitle,.formFooter,.pagination { display:flex;align-items:center;justify-content:space-between;gap:16px; }
+.headerMain { display:flex;flex-direction:column;gap:10px; }
+.companyBadge { display:inline-flex;align-items:center;gap:10px;padding:6px 12px 6px 8px;border:1px solid var(--ib-line);border-radius:12px;background:var(--ib-surface);width:fit-content; }
+.companyBadge strong { display:block;font-size:13px;line-height:1.25; }
+.companyBadge span { display:block;font-size:11px;color:var(--ib-ink-soft); }
 .header h1 {font-size:30px;margin:8px 0;letter-spacing:-.7px;} .header p,.card p {color:var(--ib-ink-soft);line-height:1.6;}
 .eyebrow {display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:1.8px;color:var(--ib-accent);font-weight:700;}
 .card {background:var(--ib-surface);border:1px solid var(--ib-line);border-radius:18px;padding:24px;min-width:0;}
