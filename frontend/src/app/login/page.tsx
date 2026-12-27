@@ -76,11 +76,7 @@ export default function LoginPage() {
       <div className="login-container">
         <div className="login-brand">
           <div className="brand-logo">
-            <IntelliBillLogo
-              size={28}
-              primaryColor="#FFFFFF"
-              accentColor="#D98E42"
-            />
+            <IntelliBillLogo size={42} />
           </div>
           <h1>IntelliBill</h1>
           <p>AI-Powered GST Billing System</p>

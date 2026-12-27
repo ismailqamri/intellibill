@@ -35,18 +35,16 @@
 }
 
 .brand-logo {
-  width: 46px;
-  height: 46px;
+  width: 54px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  background: #1f3a46;
-  color: #fff;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 24px;
-  font-weight: 700;
-  box-shadow: 0 10px 24px rgba(31, 58, 70, 0.16);
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e7e3d9;
+  color: #213b48;
+  box-shadow: 0 10px 24px rgba(31, 58, 70, 0.1);
 }
 
 .login-brand h1 {

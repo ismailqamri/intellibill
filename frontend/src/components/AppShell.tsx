@@ -537,11 +537,7 @@ export default function AppShell({
       <aside className="ib-sidebar">
         <div className="ib-brand">
           <div className="ib-brand-mark">
-            <IntelliBillLogo
-              size={22}
-              primaryColor="#FFFFFF"
-              accentColor="#1F3A46"
-            />
+            <IntelliBillLogo size={28} />
           </div>
 
           <div className="ib-brand-text">

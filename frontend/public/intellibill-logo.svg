@@ -1,6 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64" fill="none" role="img" aria-label="IntelliBill logo">
-  <rect x="12" y="23.5" width="9.5" height="30.5" rx="2.5" fill="#1F3A46" />
-  <rect x="12" y="10" width="9.5" height="9.5" rx="2.5" fill="#C77D33" />
-  <path fill-rule="evenodd" clip-rule="evenodd" fill="#1F3A46" d="M25.5 12.5C25.5 11.12 26.62 10 28 10H40.5C46.3 10 50 13.9 50 20.25C50 26.6 46.3 30.5 40.5 30.5H28C26.62 30.5 25.5 29.38 25.5 28V12.5ZM33.5 17V23.5H39.5C41.7 23.5 43 22.2 43 20.25C43 18.3 41.7 17 39.5 17H33.5Z" />
-  <path fill-rule="evenodd" clip-rule="evenodd" fill="#1F3A46" d="M25.5 36C25.5 34.62 26.62 33.5 28 33.5H42C48.2 33.5 52 37.4 52 43.75C52 50.1 48.2 54 42 54H28C26.62 54 25.5 52.88 25.5 51.5V36ZM33.5 40.5V47H41C43.4 47 44.8 45.7 44.8 43.75C44.8 41.8 43.4 40.5 41 40.5H33.5Z" />
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 160 160" fill="none" role="img" aria-label="IntelliBill logo">
+  <circle cx="38" cy="17" r="9.5" fill="#CE7A31" />
+  <path d="M60.5 26V11H90C114 11 126 22 126 36C126 50 114 61 90 61H80" stroke="#213B48" stroke-width="8.5" stroke-linecap="butt" stroke-linejoin="miter" />
+  <path d="M90 61C116 61 131 73 131 91C131 108 116 117 98 117" stroke="#213B48" stroke-width="8.5" stroke-linecap="butt" stroke-linejoin="miter" />
+  <path d="M28 44C28 38.48 32.48 34 38 34H83V80H75V42H47V118H28V44Z" fill="#213B48" />
+  <rect x="30" y="116" width="34" height="21" rx="10.5" fill="#FFFFFF" stroke="#213B48" stroke-width="4.5" />
+  <path d="M47 94C47 88 51.5 84 57 84H64V116H47V94Z" fill="#CBD2D6" />
+  <path d="M47 116V94C47 88 51.5 84 57 84H64" stroke="#213B48" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="47" y1="116" x2="63" y2="116" stroke="#213B48" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M57 84H100C105.5 84 110 88.5 110 94V150L104 144L98 150L92 144L86 150L80 144L74 150L68 144L62 150V94C62 88.5 59.8 84 57 84Z" fill="#FFFFFF" stroke="#213B48" stroke-width="3.5" stroke-linejoin="round" />
+  <rect x="72" y="100" width="27" height="3.6" rx="1.8" fill="#213B48" />
+  <rect x="72" y="109" width="27" height="3.6" rx="1.8" fill="#213B48" />
+  <rect x="72" y="118" width="15" height="3.6" rx="1.8" fill="#213B48" />
+  <rect x="88" y="129" width="11" height="3.6" rx="1.8" fill="#213B48" />
 </svg>
