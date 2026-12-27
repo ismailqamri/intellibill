@@ -4,7 +4,7 @@
 
 A GST-enabled ERP and billing system for wholesalers, distributors, retailers, supermarkets, medical stores and trading businesses. IntelliBill brings billing, inventory, purchases, accounting, customer/supplier management and reporting into a single application.
 
-> **Status:** Under active development. The core backend is ~90% complete; the frontend is being finished module by module.
+> **Status:** Under active development. Core backend modules (billing, inventory, purchases, returns, accounting, RBAC, forecasting, and WhatsApp delivery) are implemented alongside the Next.js frontend.
 
 ---
 
@@ -50,6 +50,14 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 ### Reports & Dashboard
 - Dashboard: sales, purchases, balances, outstanding amounts, low stock, recent invoices, sales trend chart
 - Sales, Purchase and GST reports with date filters (CGST / SGST / IGST, net GST)
+- Client-side PDF invoice generation (`jspdf`) and credit bill management
+
+### Forecasting & Predictive Procurement
+- Sales prediction overview and per-product demand forecasts (`/sales-prediction`)
+- Predictive procurement workspace with demand history, backtesting, supplier policies, and reorder recommendations (`/procurement`)
+
+### Users & RBAC
+- Role-based access control across `admin`, `manager`, and `staff` roles with enforced backend route permissions and role/status management UI (`/users`)
 
 ### UI
 - Warm, ledger-inspired design with light and dark themes
@@ -61,10 +69,10 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 
 | Layer     | Technology |
 |-----------|------------|
-| Frontend  | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, lucide-react |
-| Backend   | Node.js, Express 5, Mongoose 9 |
+| Frontend  | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, lucide-react, jsPDF |
+| Backend   | Node.js, Express 5, Mongoose 9, `@whiskeysockets/baileys`, `tesseract.js`, `pdf-parse`, `multer`, `qrcode` |
 | Database  | MongoDB |
-| Auth      | JWT (`jsonwebtoken`), `bcryptjs` password hashing |
+| Auth & RBAC | JWT (`jsonwebtoken`), `bcryptjs` password hashing, permission-based RBAC middleware |
 
 ---
 
@@ -72,18 +80,26 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 
 ```
 .
+├── docs/
+│   └── images/            # README illustrations and visual assets
 ├── backend/
 │   ├── config/            # MongoDB connection
 │   ├── controllers/       # Business logic (invoices, purchases, ledger, reports, ...)
 │   │   └── reports/       # Sales, purchase and GST report controllers
-│   ├── middleware/        # JWT auth middleware
+│   ├── middleware/        # JWT auth, RBAC, upload, and WhatsApp middleware
 │   ├── models/            # Mongoose schemas
+│   ├── procurement/       # Demand history, forecasting, and reorder recommendation engine
 │   ├── routes/            # Express routers
+│   ├── services/          # WhatsApp agent/delivery workers, PDF & seeding services
+│   ├── tests/             # Backend Node test suite
 │   ├── PROJECT_NOTES.md   # Detailed roadmap and status
+│   ├── seedDemo.js        # Demo business data seeder
+│   ├── seedUsers.js       # Default RBAC accounts seeder
 │   └── server.js          # App entry point
 └── frontend/
+    ├── tests/             # Frontend tests
     └── src/
-        ├── app/           # Next.js pages (dashboard, sales, inventory, ...)
+        ├── app/           # Next.js pages (dashboard, sales, procurement, users, ...)
         ├── components/    # AppShell and invoice UI components
         ├── hooks/         # useInvoice (invoice state + calculations)
         └── lib/           # Shared helpers (invoice math)
@@ -194,7 +210,10 @@ Base URL: `/api`
 | Opening Balance | `GET/POST /opening-balance` |
 | Dashboard | `GET /dashboard` |
 | Reports | `GET /reports/sales`, `GET /reports/purchases`, `GET /reports/gst` (query: `from`, `to` as `YYYY-MM-DD`) |
+| Sales Prediction | `GET /sales-prediction/overview`, `GET /sales-prediction/products/:productId` |
+| Procurement | `GET /procurement/catalog`, `GET /procurement/demand-history`, `GET/POST /procurement/forecasts*`, `GET/POST/PUT/DELETE /procurement/supplier-policies*`, `GET/POST /procurement/recommendations*` |
 | WhatsApp Agent | `GET /whatsapp-agent/status`, `POST /whatsapp-agent/connect`, `POST /whatsapp-agent/invoices/:id/send-invoice`, `POST /whatsapp-agent/invoices/:id/send-reminder`, `POST /whatsapp-agent/run-reminders`, `GET /whatsapp-agent/history` |
+| WhatsApp Delivery & Diagnostics | `/whatsapp/*`, `/whatsapp-invoice-delivery/*`, `POST /whatsapp-diagnostic/phone-number` |
 
 Protected routes expect an `Authorization: Bearer <token>` header.
 
@@ -205,28 +224,27 @@ Protected routes expect an `Authorization: Bearer <token>` header.
 | Phase | Area | Status |
 |-------|------|--------|
 | 1 | Foundation (auth, products, customers, settings) | Mostly complete |
-| 2 | Sales (invoices, payments, advances, returns) | Core complete; returns UI pending |
+| 2 | Sales (invoices, payments, advances, returns) | Core complete; returns UI in progress |
 | 3 | Purchases and suppliers | In progress |
 | 4 | Inventory | Core complete |
 | 5 | Accounting and ledgers | Core complete |
-| 6 | Staff roles, permissions, activity logs, signatures | Planned |
+| 6 | Staff roles and permissions (RBAC) | Core complete; activity logs & signatures pending |
 | 7 | Expenses | Core complete |
-| 8 | OCR and automation (bill scanning, predictive procurement) | Planned |
+| 8 | Forecasting & automation (predictive procurement, sales prediction, OCR deps) | Predictive procurement & sales prediction implemented; OCR bill-scan UI pending |
 | 9 | Reports and dashboard | Core complete; more reports pending |
-| 10 | PDF generation and WhatsApp integration | Planned |
+| 10 | PDF generation and WhatsApp integration | Implemented (jsPDF invoices + WhatsApp agent & delivery) |
 | 11 | UI/UX polish and mobile testing | In progress |
-| 12 | Integration testing and production readiness | Planned |
+| 12 | Integration testing and production readiness | In progress |
 
-Upcoming work includes: finishing the Purchases UI, PDF generation (invoice, purchase, reports, quotations), returns UI, customer statements and supplier ledgers, quotations, supplier advances, owner transactions, staff management, OCR, and WhatsApp reminders. See [`backend/PROJECT_NOTES.md`](backend/PROJECT_NOTES.md) for the full breakdown.
+Upcoming work includes: finishing remaining Purchases/Returns UI flows, customer statements and supplier ledgers, quotations, supplier advances, owner transactions, activity logs, end-to-end OCR bill scanning UI, and full integration test coverage. See [`backend/PROJECT_NOTES.md`](backend/PROJECT_NOTES.md) for the full breakdown.
 
 ---
 
 ## Known Limitations
 
-- Role-based access control is not implemented yet (users have an `admin`/`staff` role field, but permissions are not enforced).
-- Some routes (e.g. invoices, returns, reports, dashboard, settings) are not yet behind the JWT `protect` middleware. Apply it before any production deployment.
-- Sales/purchase returns are not yet reflected in the GST report.
-- Invoice editing recalculates totals without the MRP-inclusive GST logic used at creation time.
+- Sales and purchase returns are not yet subtracted in the GST summary report (`gstReportController.js`).
+- Invoice editing (`invoiceEditController.js`) recalculates totals using `product.price` + exclusive GST rather than the MRP-inclusive GST extraction logic used at invoice creation time.
+- Activity logs, user signatures, quotations, and end-to-end OCR bill-scanning UI are still pending.
 
 ---
 
@@ -238,9 +256,11 @@ Upcoming work includes: finishing the Purchases UI, PDF generation (invoice, pur
 |---------|-------------|
 | `npm run dev` | Start with nodemon |
 | `npm start` | Start with Node |
+| `npm test` | Run backend unit/integration tests (`node --test`) |
 | `npm run seed` | Seed default RBAC users and demo business data for all roles |
 | `npm run seed:reset` | Reset demo business data and restore default RBAC passwords |
 | `npm run seed:users` | Seed only the 3 default RBAC accounts (`admin`, `manager`, `staff`) |
+| `npm run seed:users:reset` | Reset and reseed only the 3 default RBAC accounts |
 
 **Frontend**
 
@@ -250,6 +270,7 @@ Upcoming work includes: finishing the Purchases UI, PDF generation (invoice, pur
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run frontend helper tests (`node --test`) |
 
 ---
 
