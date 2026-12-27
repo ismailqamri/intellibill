@@ -3,11 +3,10 @@ const User = require("../models/User");
 const Reminder = require("../models/WhatsAppReminder");
 const Settings = require("../models/WhatsAppSettings");
 const Contact = require("../models/WhatsAppContact");
-const Event = require("../models/WhatsAppWebhookEvent");
 let ready;
 function initializeWhatsApp() {
     if (!ready)
-        ready = Promise.all([Reminder, Settings, Contact, Event].map(async (Model) => { await Model.init(); await Model.createIndexes(); })).catch((error) => { ready = null; throw error; });
+        ready = Promise.all([Reminder, Settings, Contact].map(async (Model) => { await Model.init(); await Model.createIndexes(); })).catch((error) => { ready = null; throw error; });
     return ready;
 }
 async function requireWhatsAppUser(req, res, next) {

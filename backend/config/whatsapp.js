@@ -22,7 +22,6 @@ function getWhatsAppConfig(env = process.env) {
     return {
         mode: validMode ? mode : "disabled", missing,
         sendingEnabled: validMode && ["test", "production"].includes(mode) && env.WHATSAPP_SENDING_ENABLED === "true" && !missing.length,
-        schedulerEnabled: env.WHATSAPP_SCHEDULER_ENABLED === "true",
         ownerId: env.WHATSAPP_OWNER_ID || "",
         accessToken: env.WHATSAPP_ACCESS_TOKEN || "",
         phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID || "",
@@ -35,10 +34,4 @@ function getWhatsAppConfig(env = process.env) {
         testRecipients,
     };
 }
-function publicConnection(config) {
-    return { mode: config.mode, sendingEnabled: config.sendingEnabled, schedulerEnabled: config.schedulerEnabled,
-        configured: config.missing.length === 0, missing: config.missing,
-        connectionStatus: "not-verified", templateName: config.templateName, templateLanguage: config.templateLanguage,
-        note: config.mode === "dry-run" ? "Dry run only. No messages leave IntelliBill." : "Configuration is not proof of Meta account access or delivery. Error 131031 requires resolution with Meta." };
-}
-module.exports = { getWhatsAppConfig, publicConnection };
+module.exports = { getWhatsAppConfig };

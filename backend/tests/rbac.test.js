@@ -181,7 +181,6 @@ test("config/rbac defines admin, manager, and staff with strictly tiered permiss
     "expenses:write",
     "accounting:read",
     "reports:read",
-    "procurement:read",
     "whatsapp:manage",
   ]) {
     assert.equal(hasPermission("admin", perm), true, `admin should have ${perm}`);
@@ -465,7 +464,6 @@ test("actual Express routers enforce RBAC permissions end-to-end", async () => {
   const openingBalanceRoutes = require("../routes/openingBalanceRoutes");
   const userRoutes = require("../routes/userRoutes");
   const invoiceEditRoutes = require("../routes/invoiceEditRoutes");
-  const { router: procurementRouter } = require("../procurement/routes");
 
   const app = express();
   app.use(express.json());
@@ -475,7 +473,6 @@ test("actual Express routers enforce RBAC permissions end-to-end", async () => {
   app.use("/api/opening-balance", openingBalanceRoutes);
   app.use("/api/users", userRoutes);
   app.use("/api/invoice-edit", invoiceEditRoutes);
-  app.use("/api/procurement", procurementRouter);
 
   const staffToken = signToken("staff");
   const managerToken = signToken("manager");
@@ -505,7 +502,6 @@ test("actual Express routers enforce RBAC permissions end-to-end", async () => {
       ["GET", "/api/users"],
       ["POST", "/api/users"],
       ["PUT", "/api/invoice-edit/507f1f77bcf86cd799439011"],
-      ["GET", "/api/procurement/recommendations"],
     ]) {
       const result = await call(method, path, staffToken);
       assert.equal(result.status, 403, `staff ${method} ${path} should be 403`);

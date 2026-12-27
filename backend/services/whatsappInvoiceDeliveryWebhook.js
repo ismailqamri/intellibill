@@ -1,9 +1,10 @@
 const crypto = require("node:crypto");
 const Delivery = require("../models/WhatsAppInvoiceDelivery"), Event = require("../models/WhatsAppInvoiceDeliveryEvent"), Consent = require("../models/WhatsAppInvoiceConsent");
+const Contact = require("../models/WhatsAppContact");
 const { getInvoiceDeliveryConfig } = require("../config/whatsappInvoiceDelivery");
 const { normalizeIndianNumber, allowedPriorStatuses } = require("../utils/whatsapp");
 function createInvoiceWebhook(deps = {}) {
-    const db = { Delivery, Event, Consent, ...deps };
+    const db = { Delivery, Event, Consent, Contact, ...deps };
     async function apply(event) {
         if (event.processedAt)
             return;
@@ -24,9 +25,8 @@ function createInvoiceWebhook(deps = {}) {
         await db.Event.updateOne({ _id: event._id }, { $set: { processedAt: new Date() } });
     }
     async function handle(payload, config = getInvoiceDeliveryConfig()) {
-        const handled = new Set();
         if (payload?.object !== "whatsapp_business_account")
-            return handled;
+            return;
         for (const entry of payload.entry || []) {
             if (String(entry.id) !== config.businessAccountId)
                 continue;
@@ -44,7 +44,6 @@ function createInvoiceWebhook(deps = {}) {
                     const recipient = normalizeIndianNumber(status.recipient_id), seconds = Number(status.timestamp);
                     if (!recipient || !Number.isFinite(seconds) || seconds <= 0 || seconds > 8640000000000)
                         continue;
-                    handled.add(`${status.id}:${status.status}:${status.timestamp}`);
                     const key = crypto.createHash("sha256").update(JSON.stringify([entry.id, config.phoneNumberId, status.id, status.status, status.timestamp])).digest("hex");
                     const record = { eventKey: key, messageId: status.id, callbackId: tagged ? callback.slice(8) : undefined, recipient, phoneNumberId: config.phoneNumberId, businessAccountId: config.businessAccountId, status: status.status, timestamp: new Date(seconds * 1000), errorCode: status.errors?.[0]?.code ? String(status.errors[0].code).slice(0, 40) : undefined };
                     let event;
@@ -65,11 +64,15 @@ function createInvoiceWebhook(deps = {}) {
                     if (!recipient || !config.ownerId || !Number.isFinite(seconds) || seconds <= 0 || seconds > 8640000000000)
                         continue;
                     const at = new Date(seconds * 1000);
-                    await db.Consent.updateMany({ user: config.ownerId, recipient, $or: [{ consentAt: { $lte: at } }, { consentAt: { $exists: false } }] }, { $set: { optedIn: false, optedOutAt: at } });
+                    if (Number.isNaN(at.getTime()))
+                        continue;
+                    const consentFilter = { user: config.ownerId, recipient, $or: [{ consentAt: { $lte: at } }, { consentAt: { $exists: false } }] };
+                    const revoke = { $set: { optedIn: false, optedOutAt: at } };
+                    // The Agent also consults shared contact consent.
+                    await Promise.all([db.Consent.updateMany(consentFilter, revoke), db.Contact.updateMany(consentFilter, revoke)]);
                 }
             }
         }
-        return handled;
     }
     async function reconcile() { for (const event of await db.Event.find({ processedAt: { $exists: false } }).sort({ lastAttemptAt: 1, createdAt: 1 }).limit(100))
         await apply(event); }

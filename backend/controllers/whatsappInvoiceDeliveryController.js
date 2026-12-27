@@ -2,12 +2,9 @@ const Invoice = require("../models/Invoice"), Company = require("../models/Compa
 const Consent = require("../models/WhatsAppInvoiceConsent"), Delivery = require("../models/WhatsAppInvoiceDelivery");
 const service = require("../services/whatsappInvoiceDeliveryService");
 const invoiceWebhook = require("../services/whatsappInvoiceDeliveryWebhook");
-const reminderWebhook = require("../services/whatsappWebhookService");
-const { getWhatsAppConfig } = require("../config/whatsapp");
 const { getInvoiceDeliveryConfig } = require("../config/whatsappInvoiceDelivery");
 const { normalizeIndianNumber, signatureValid } = require("../utils/whatsapp");
 const { initializeInvoiceDelivery } = require("../middleware/whatsappInvoiceDeliveryMiddleware");
-const { initializeWhatsApp } = require("../middleware/whatsappMiddleware");
 const validId = value => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
 const safe = handler => async (req, res) => {
     try {
@@ -72,15 +69,7 @@ exports.webhook = async (req, res) => {
     }
     try {
         await initializeInvoiceDelivery();
-        await initializeWhatsApp();
-        const handled = await invoiceWebhook.handle(payload, config);
-        // One Meta callback can serve both modules without modifying reminder code.
-        const remainder = structuredClone(payload);
-        for (const entry of remainder.entry || [])
-            for (const change of entry.changes || [])
-                if (change.value?.statuses)
-                    change.value.statuses = change.value.statuses.filter(s => !handled.has(`${s.id}:${s.status}:${s.timestamp}`));
-        await reminderWebhook.handle(remainder, getWhatsAppConfig());
+        await invoiceWebhook.handle(payload, config);
         res.sendStatus(200);
     }
     catch {

@@ -57,7 +57,7 @@ Configure Meta's callback as:
 
 `https://YOUR-BACKEND/api/whatsapp-invoice-delivery/webhook`
 
-Use the existing verify token and Meta App Secret. This new callback verifies exact raw-body HMAC-SHA256 signatures and WABA/phone IDs, processes invoice events, then forwards remaining events and inbound messages to the existing unchanged reminder webhook service. Subscribe to the same `messages` field/WABA as before. A single combined payload can update both modules. The old `/api/whatsapp/webhook` route remains unchanged; pointing Meta only at that old endpoint will not process invoice-delivery statuses.
+The invoice-delivery callback verifies the exact raw-body HMAC-SHA256 signature, WABA and phone IDs. It updates invoice-delivery statuses and applies customer opt-outs to both invoice-delivery consent and shared contact consent used by the Agent.
 
 Invoice requests use `biz_opaque_callback_data=invoice:DELIVERY_ID`, distinguishing them from reminder callbacks. A durable unique event inbox handles duplicates and out-of-order status updates. A late sent/failed event cannot downgrade delivered/read. Callback correlation handles status events arriving before the message ID response is stored. Signed STOP/UNSUBSCRIBE/OPT OUT messages revoke invoice consent as well as being forwarded to the original reminder opt-out handler. An older delayed opt-out does not override newer recorded consent.
 

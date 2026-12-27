@@ -33,16 +33,11 @@ const path = require("path");
 const app = express();
 
 app.use(cors());
-const whatsapp = require("./routes/whatsappRoutes");
-app.use("/api/whatsapp/webhook", whatsapp.webhookRouter);
 const invoiceDelivery = require("./routes/whatsappInvoiceDeliveryRoutes");
 app.use("/api/whatsapp-invoice-delivery/webhook", invoiceDelivery.webhookRouter);
 app.use(express.json());
-app.use("/api/procurement", require("./procurement/routes").router);
-app.use("/api/whatsapp-diagnostic", require("./routes/whatsappDiagnosticRoutes").router);
 app.use("/api/whatsapp-invoice-delivery", invoiceDelivery.router);
 app.use("/api/whatsapp-agent", require("./routes/whatsappAgentRoutes").router);
-app.use("/api/whatsapp", whatsapp.router);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use("/api/auth", authRoutes);
@@ -91,12 +86,6 @@ databaseReady.then(async () => {
     }
   }
 }).catch((err) => console.error("Default RBAC user seeding failed:", err.message));
-
-// Indexes must exist before any scheduler dispatch. Credentials and sending stay server-side.
-databaseReady.then(async () => {
-  await require("./middleware/whatsappMiddleware").initializeWhatsApp();
-  require("./services/whatsappScheduler").startWhatsAppScheduler();
-}).catch(() => console.error("WhatsApp initialization failed; scheduler was not started."));
 
 // Separate durable invoice-delivery queue; defaults to local PDF generation and dry-run only.
 databaseReady.then(async () => {

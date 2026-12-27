@@ -29,34 +29,11 @@ function weekKey(now = new Date(), timezone = "Asia/Kolkata") {
     monday.setUTCDate(monday.getUTCDate() - ((clock.weekday + 6) % 7));
     return monday.toISOString().slice(0, 10);
 }
-function eligibility(invoice, contact) {
-    if (!invoice)
-        return "INVOICE_NOT_FOUND";
-    if (invoice.status === "CANCELLED" || invoice.cancelledAt || invoice.cancelled === true)
-        return "INVOICE_CANCELLED";
-    if (!Number.isFinite(Number(invoice.balanceAmount)) || Number(invoice.balanceAmount) <= 0 || invoice.paymentStatus === "PAID")
-        return "INVOICE_PAID";
-    if (!invoice.customer || typeof invoice.customer !== "object" || !invoice.customer.name)
-        return "CUSTOMER_REQUIRED";
-    if (!contact?.optedIn || contact.optedOutAt)
-        return "CONSENT_REQUIRED";
-    if (!normalizeIndianNumber(invoice.customer.whatsappNumber))
-        return "INVALID_WHATSAPP_NUMBER";
-    if (contact.recipient !== normalizeIndianNumber(invoice.customer.whatsappNumber))
-        return "NUMBER_CHANGED_RECONSENT_REQUIRED";
-    return null;
-}
 function signatureValid(raw, signature, secret) {
     if (!secret || !Buffer.isBuffer(raw) || !/^sha256=[a-f\d]{64}$/i.test(signature || ""))
         return false;
     const expected = crypto.createHmac("sha256", secret).update(raw).digest();
     return crypto.timingSafeEqual(expected, Buffer.from(signature.slice(7), "hex"));
 }
-function templateValues(invoice, businessName) {
-    return [invoice.customer.name, businessName, invoice.invoiceNumber,
-        `INR ${Number(invoice.balanceAmount).toFixed(2)}`,
-        invoice.dueDate ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" }).format(new Date(invoice.dueDate)) : "Not specified"]
-        .map((value) => String(value).replace(/[\r\n\t]+/g, " ").trim().slice(0, 300));
-}
 const allowedPriorStatuses = { sent: ["queued"], delivered: ["queued", "sent", "failed"], read: ["queued", "sent", "delivered", "failed"], failed: ["queued", "sent"] };
-module.exports = { normalizeIndianNumber, localClock, inBusinessHours, weeklySlot, weekKey, eligibility, signatureValid, templateValues, allowedPriorStatuses };
+module.exports = { normalizeIndianNumber, localClock, inBusinessHours, weeklySlot, weekKey, signatureValid, allowedPriorStatuses };

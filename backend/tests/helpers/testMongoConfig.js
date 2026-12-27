@@ -3,10 +3,10 @@ const { randomUUID } = require('node:crypto');
 function testMongoConfig(suite) {
   const uri = process.env.TEST_MONGODB_URI;
   if (!uri) {
-    throw new Error('TEST_MONGODB_URI is required. Configure a disposable local test replica set as described in backend/procurement/SETUP_GUIDE.md.');
+    throw new Error('TEST_MONGODB_URI is required. Configure a disposable local test replica set as described in the repository README (Backend tests).');
   }
 
-  const invalidTarget = () => new Error('TEST_MONGODB_URI must target the dedicated loopback replica set and test database described in backend/procurement/SETUP_GUIDE.md.');
+  const invalidTarget = () => new Error('TEST_MONGODB_URI must target the dedicated loopback replica set and test database described in the repository README (Backend tests).');
   let parsed;
   try {
     parsed = new URL(uri);

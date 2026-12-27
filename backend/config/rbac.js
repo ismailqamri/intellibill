@@ -11,7 +11,7 @@ const ROLE_METADATA = Object.freeze({
     id: "manager",
     label: "Manager",
     description:
-      "Operational leadership with access to inventory edits, suppliers, expenses, accounting ledger, reports, procurement analytics, invoice editing, and WhatsApp automation.",
+      "Operational leadership with access to inventory edits, suppliers, expenses, accounting ledger, reports, invoice editing, and WhatsApp automation.",
   },
   staff: {
     id: "staff",
@@ -42,7 +42,6 @@ const ROLE_PERMISSIONS = Object.freeze({
     "suppliers:read",
     "suppliers:write",
     "suppliers:delete",
-    "procurement:read",
     "expenses:read",
     "expenses:write",
     "accounting:read",
@@ -74,7 +73,6 @@ const ROLE_PERMISSIONS = Object.freeze({
     "returns:purchases",
     "suppliers:read",
     "suppliers:write",
-    "procurement:read",
     "expenses:read",
     "expenses:write",
     "accounting:read",

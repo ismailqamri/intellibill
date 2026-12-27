@@ -460,17 +460,6 @@ Status: ⏳ Pending
 
 ---
 
-## Predictive Procurement
-
-- Sales-based demand analysis
-- Inventory-based recommendations
-- Reorder suggestions
-- Purchase recommendations
-
-Status: ⏳ Pending
-
----
-
 # PHASE 9 - REPORTS & DASHBOARD
 
 ## Dashboard
@@ -922,7 +911,6 @@ Status: ⏳
 
 - Purchase OCR
 - Inventory OCR
-- Predictive Procurement
 
 Status: ⏳
 

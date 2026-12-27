@@ -2,11 +2,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const uri = process.env.WHATSAPP_INVOICE_TEST_MONGODB_URI;
-test('isolated MongoDB/HTTP: automatic PDF queue, private attachment, manual dedupe and shared webhook compatibility', { skip: !uri }, async () => {
+test('isolated MongoDB/HTTP: automatic PDF queue, private attachment, manual dedupe and invoice-only webhook', { skip: !uri }, async () => {
     assert.equal(uri, 'mongodb://127.0.0.1:27140/intellibill_invoice_delivery_test');
     const User = require('../models/User'), Customer = require('../models/Customer'), Invoice = require('../models/Invoice'), Product = require('../models/Product'), Company = require('../models/CompanySettings');
     const Consent = require('../models/WhatsAppInvoiceConsent'), Delivery = require('../models/WhatsAppInvoiceDelivery'), Event = require('../models/WhatsAppInvoiceDeliveryEvent');
-    const Reminder = require('../models/WhatsAppReminder'), ReminderEvent = require('../models/WhatsAppWebhookEvent');
+    const Reminder = require('../models/WhatsAppReminder');
     const envBefore = {}, testEnv = { JWT_SECRET: 'LOCAL_INVOICE_TEST_ONLY', WHATSAPP_INVOICE_MODE: 'dry-run', WHATSAPP_INVOICE_SENDING_ENABLED: 'false', WHATSAPP_MODE: 'dry-run', WHATSAPP_SENDING_ENABLED: 'false', WHATSAPP_VERIFY_TOKEN: 'LOCAL_VERIFY_ONLY', WHATSAPP_APP_SECRET: 'LOCAL_APP_SECRET_ONLY', WHATSAPP_PHONE_NUMBER_ID: '123', WHATSAPP_BUSINESS_ACCOUNT_ID: '456' };
     for (const [key, value] of Object.entries(testEnv)) {
         envBefore[key] = process.env[key];
@@ -16,7 +16,7 @@ test('isolated MongoDB/HTTP: automatic PDF queue, private attachment, manual ded
     let server;
     try {
         await mongoose.connection.dropDatabase();
-        await Promise.all([User, Customer, Invoice, Product, Company, Consent, Delivery, Event, Reminder, ReminderEvent].map(async (m) => { await m.init(); await m.createIndexes(); }));
+        await Promise.all([User, Customer, Invoice, Product, Company, Consent, Delivery, Event, Reminder].map(async (m) => { await m.init(); await m.createIndexes(); }));
         const user = await User.create({ name: 'Invoice test owner', email: 'invoice@example.invalid', password: 'TEST_ONLY' }), other = await User.create({ name: 'Other', email: 'other@example.invalid', password: 'TEST_ONLY' });
         envBefore.WHATSAPP_OWNER_ID = process.env.WHATSAPP_OWNER_ID;
         process.env.WHATSAPP_OWNER_ID = String(user._id);
@@ -73,9 +73,8 @@ test('isolated MongoDB/HTTP: automatic PDF queue, private attachment, manual ded
         for (let i = 0; i < 2; i++)
             assert.equal((await fetch(webhook, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': signature }, body: raw })).status, 200);
         assert.equal((await Delivery.findById(job._id)).status, 'read');
-        assert.equal((await Reminder.findById(reminder._id)).status, 'delivered');
+        assert.equal((await Reminder.findById(reminder._id)).status, 'queued');
         assert.equal(await Event.countDocuments(), 1);
-        assert.equal(await ReminderEvent.countDocuments(), 1);
         const verification = await fetch(`${webhook}?hub.mode=subscribe&hub.verify_token=LOCAL_VERIFY_ONLY&hub.challenge=4321`);
         assert.equal(verification.status, 200);
         assert.equal(await verification.text(), '4321');

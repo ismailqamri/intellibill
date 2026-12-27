@@ -191,7 +191,7 @@ test('existing GST renderer generates real PDF bytes server-side', async () => {
     assert.ok(withLogo.pdf.toString('latin1').includes('/Subtype /Image'));
 });
 function webhookHarness() {
-    const jobs = [{ _id: ID, user: USER, mode: 'test', recipient: '919876543210', phoneNumberId: '123', businessAccountId: '456', status: 'queued', outcome: 'accepted', dispatchStartedAt: new Date(), messageId: 'wamid.INVOICE_MOCK' }], events = [], stops = [];
+    const jobs = [{ _id: ID, user: USER, mode: 'test', recipient: '919876543210', phoneNumberId: '123', businessAccountId: '456', status: 'queued', outcome: 'accepted', dispatchStartedAt: new Date(), messageId: 'wamid.INVOICE_MOCK' }], events = [], invoiceStops = [], contactStops = [];
     const Delivery = { findOne: q => query(jobs.find(j => matches(j, q))), exists: async (q) => jobs.some(j => matches(j, q)), async updateOne(q, u) { const row = jobs.find(j => matches(j, q)); if (row) {
             Object.assign(row, u.$set);
             for (const key of Object.keys(u.$unset || {}))
@@ -201,9 +201,13 @@ function webhookHarness() {
             e = { ...u.$setOnInsert, _id: String(events.length + 1) };
             events.push(e);
         } return e; }, async updateOne(q, u) { Object.assign(events.find(e => e._id === q._id), u.$set); }, find: () => query(events.filter(e => !e.processedAt)) };
-    const service = createInvoiceWebhook({ Delivery, Event, Consent: { updateMany: async (q, u) => stops.push({ q, u }) } });
+    const service = createInvoiceWebhook({
+        Delivery, Event,
+        Consent: { updateMany: async (q, u) => invoiceStops.push({ q, u }) },
+        Contact: { updateMany: async (q, u) => contactStops.push({ q, u }) },
+    });
     const payload = (status = 'delivered') => ({ object: 'whatsapp_business_account', entry: [{ id: '456', changes: [{ field: 'messages', value: { metadata: { phone_number_id: '123' }, statuses: [{ id: 'wamid.INVOICE_MOCK', recipient_id: '919876543210', status, timestamp: '1795950000', biz_opaque_callback_data: `invoice:${ID}` }] } }] }] });
-    return { service, jobs, events, stops, payload };
+    return { service, jobs, events, invoiceStops, contactStops, payload };
 }
 test('invoice webhooks deduplicate and never downgrade read to sent/failed', async () => {
     const h = webhookHarness();
@@ -239,14 +243,16 @@ test('foreign account/recipient and reminder callback IDs cannot mutate invoice 
     await h.service.handle(reminder, CONFIG);
     assert.equal(h.jobs[0].status, 'queued');
 });
-test('signed STOP processing revokes only the configured invoice-consent owner', async () => {
+test('signed STOP processing revokes invoice and Agent contact consent for the configured owner', async () => {
     const h = webhookHarness();
     const p = h.payload();
     p.entry[0].changes[0].value.messages = [{ from: '919876543210', timestamp: '1795950000', text: { body: 'STOP' } }];
     await h.service.handle(p, CONFIG);
-    assert.equal(h.stops.length, 1);
-    assert.equal(h.stops[0].q.user, USER);
-    assert.equal(h.stops[0].u.$set.optedIn, false);
+    assert.equal(h.invoiceStops.length, 1);
+    assert.deepEqual(h.contactStops, h.invoiceStops);
+    assert.equal(h.invoiceStops[0].q.user, USER);
+    assert.equal(h.invoiceStops[0].u.$set.optedIn, false);
+    assert.ok(h.invoiceStops[0].q.$or.some(condition => condition.consentAt?.$lte instanceof Date));
 });
 test('invoice routes require JWT and a still-existing user', () => {
     const { router } = require('../routes/whatsappInvoiceDeliveryRoutes');

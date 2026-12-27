@@ -12,7 +12,7 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   admin:
     "Full system control: users & roles, company GST/bank profile, opening balances, deletions, accounting, reports, and WhatsApp settings.",
   manager:
-    "Operations lead: inventory edits, suppliers, expenses, accounting ledger, reports, procurement, invoice editing, and WhatsApp automation.",
+    "Operations lead: inventory edits, suppliers, expenses, accounting ledger, reports, invoice editing, and WhatsApp automation.",
   staff:
     "Daily counter billing: sales invoices, payments, customers, viewing inventory, purchase entry, returns, and sending WhatsApp invoices/reminders.",
 };
@@ -38,7 +38,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     "suppliers:read",
     "suppliers:write",
     "suppliers:delete",
-    "procurement:read",
     "expenses:read",
     "expenses:write",
     "accounting:read",
@@ -70,7 +69,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     "returns:purchases",
     "suppliers:read",
     "suppliers:write",
-    "procurement:read",
     "expenses:read",
     "expenses:write",
     "accounting:read",
@@ -109,7 +107,6 @@ export const ROUTE_REQUIRED_PERMISSION: ReadonlyArray<{
   { prefix: "/sales-prediction", permission: "reports:read" },
   { prefix: "/reports", permission: "reports:read" },
   { prefix: "/expenses", permission: "expenses:read" },
-  { prefix: "/procurement", permission: "procurement:read" },
   { prefix: "/whatsapp-agent", permission: "whatsapp:send" },
   { prefix: "/whatsapp", permission: "whatsapp:send" },
   { prefix: "/suppliers", permission: "suppliers:read" },

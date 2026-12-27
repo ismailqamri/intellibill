@@ -37,7 +37,6 @@ const PERMISSION_ROWS: Array<{ label: string; key: string }> = [
   { label: "Purchase & OCR Bill Entry", key: "purchases:create" },
   { label: "Suppliers (Create / Edit)", key: "suppliers:write" },
   { label: "Delete Suppliers", key: "suppliers:delete" },
-  { label: "Predictive Procurement", key: "procurement:read" },
   { label: "Expenses Management", key: "expenses:write" },
   { label: "Accounting Ledger", key: "accounting:read" },
   { label: "Opening Balances", key: "accounting:opening_balance" },

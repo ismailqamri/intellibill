@@ -59,7 +59,7 @@ function buildRecommendations({
       action: `Plan to order ${totalUnits} units across ${upcomingReorders.slice(0, 3).map((p) => p.name).join(", ")} in your next supplier bill.`,
       metricLabel: "Suggested order",
       metricValue: `${totalUnits} units`,
-      linkHref: "/procurement",
+      linkHref: "/purchases",
       linkLabel: "Plan Purchase",
       products: upcomingReorders.slice(0, 6).map((p) => ({
         productId: p.productId,

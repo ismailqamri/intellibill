@@ -3,7 +3,7 @@ const Invoice = require("../../models/Invoice");
 const Product = require("../../models/Product");
 const Purchase = require("../../models/Purchase");
 const SalesReturn = require("../../models/SalesReturn");
-const { SupplierProductPolicy } = require("../../procurement/models");
+const SupplierProductPolicy = require("../../models/SupplierProductPolicy");
 const {
   WEEKDAY_NAMES,
   WEEKDAY_FULL_NAMES,

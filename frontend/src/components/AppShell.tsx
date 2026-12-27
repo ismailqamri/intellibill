@@ -35,7 +35,6 @@ const navigation = [
   { label: "Credit Bills", path: "/credit-bills", icon: "credit" },
   { label: "Purchases", path: "/purchases", icon: "purchases" },
   { label: "Inventory", path: "/inventory", icon: "inventory" },
-  { label: "Procurement", path: "/procurement", icon: "procurement" },
   { label: "Customers", path: "/customers", icon: "customers" },
   { label: "Suppliers", path: "/suppliers", icon: "suppliers" },
   { label: "Expenses", path: "/expenses", icon: "expenses" },
@@ -43,8 +42,6 @@ const navigation = [
   { label: "Sales Prediction", path: "/sales-prediction", icon: "trending" },
   { label: "Reports", path: "/reports", icon: "reports" },
   { label: "WhatsApp Agent", path: "/whatsapp-agent", icon: "whatsapp" },
-  { label: "WhatsApp Diagnostic", path: "/whatsapp-diagnostic", icon: "diagnostic" },
-  { label: "WhatsApp Reminders", path: "/whatsapp", icon: "bell" },
   { label: "Users & Roles", path: "/users", icon: "shield" },
   { label: "Company Profile", path: "/settings", icon: "company" },
 ];
@@ -102,16 +99,6 @@ function Icon({ name }: { name: string }) {
           <path d="M21 8l-9-5-9 5 9 5 9-5z" />
           <path d="M3 8v8l9 5 9-5V8" />
           <path d="M12 13v8" />
-        </svg>
-      );
-
-    case "procurement":
-      return (
-        <svg {...common} strokeLinecap="round" strokeLinejoin="round">
-          <rect x="8" y="2" width="8" height="4" rx="1" />
-          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-          <path d="M9 12l2 2 4-4" />
-          <path d="M9 17h6" />
         </svg>
       );
 
@@ -226,14 +213,6 @@ function Icon({ name }: { name: string }) {
             fill="currentColor"
             stroke="none"
           />
-        </svg>
-      );
-
-    case "diagnostic":
-      return (
-        <svg {...common} strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M7 12h2.5l1.5-4 2 8 1.5-4H17" />
         </svg>
       );
 

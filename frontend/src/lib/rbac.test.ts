@@ -64,7 +64,6 @@ test("canAccessRoute guards admin, manager, and staff routes accurately", () => 
     "/invoices/123",
     "/purchases",
     "/inventory",
-    "/procurement",
     "/customers",
     "/suppliers",
     "/expenses",
@@ -81,7 +80,7 @@ test("canAccessRoute guards admin, manager, and staff routes accurately", () => 
   }
 
   // Manager can access operational/reporting routes, but NOT admin-only routes
-  for (const path of ["/", "/sales", "/inventory", "/procurement", "/expenses", "/accounting", "/sales-prediction", "/reports", "/whatsapp-agent"]) {
+  for (const path of ["/", "/sales", "/inventory", "/expenses", "/accounting", "/sales-prediction", "/reports", "/whatsapp-agent"]) {
     assert.equal(canAccessRoute("manager", path), true, `manager should access ${path}`);
   }
   for (const path of ["/users", "/users/manage", "/settings", "/whatsapp-diagnostic"]) {
@@ -92,7 +91,7 @@ test("canAccessRoute guards admin, manager, and staff routes accurately", () => 
   for (const path of ["/", "/sales", "/credit-bills", "/invoices/abc", "/purchases", "/inventory", "/customers", "/suppliers", "/whatsapp-agent", "/whatsapp"]) {
     assert.equal(canAccessRoute("staff", path), true, `staff should access ${path}`);
   }
-  for (const path of ["/users", "/settings", "/whatsapp-diagnostic", "/accounting", "/sales-prediction", "/reports", "/expenses", "/procurement"]) {
+  for (const path of ["/users", "/settings", "/whatsapp-diagnostic", "/accounting", "/sales-prediction", "/reports", "/expenses"]) {
     assert.equal(canAccessRoute("staff", path), false, `staff must NOT access ${path}`);
   }
 });

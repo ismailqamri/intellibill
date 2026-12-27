@@ -52,9 +52,8 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 - Sales, Purchase and GST reports with date filters (CGST / SGST / IGST, net GST)
 - Client-side PDF invoice generation (`jspdf`) and credit bill management
 
-### Forecasting & Predictive Procurement
+### Sales Prediction
 - Sales prediction overview and per-product demand forecasts (`/sales-prediction`)
-- Predictive procurement workspace with demand history, backtesting, supplier policies, and reorder recommendations (`/procurement`)
 
 ### Users & RBAC
 - Role-based access control across `admin`, `manager`, and `staff` roles with enforced backend route permissions and role/status management UI (`/users`)
@@ -88,7 +87,6 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 │   │   └── reports/       # Sales, purchase and GST report controllers
 │   ├── middleware/        # JWT auth, RBAC, upload, and WhatsApp middleware
 │   ├── models/            # Mongoose schemas
-│   ├── procurement/       # Demand history, forecasting, and reorder recommendation engine
 │   ├── routes/            # Express routers
 │   ├── services/          # WhatsApp agent/delivery workers, PDF & seeding services
 │   ├── tests/             # Backend Node test suite
@@ -99,7 +97,7 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 └── frontend/
     ├── tests/             # Frontend tests
     └── src/
-        ├── app/           # Next.js pages (dashboard, sales, procurement, users, ...)
+        ├── app/           # Next.js pages (dashboard, sales, users, ...)
         ├── components/    # AppShell and invoice UI components
         ├── hooks/         # useInvoice (invoice state + calculations)
         └── lib/           # Shared helpers (invoice math)
@@ -211,11 +209,38 @@ Base URL: `/api`
 | Dashboard | `GET /dashboard` |
 | Reports | `GET /reports/sales`, `GET /reports/purchases`, `GET /reports/gst` (query: `from`, `to` as `YYYY-MM-DD`) |
 | Sales Prediction | `GET /sales-prediction/overview`, `GET /sales-prediction/products/:productId` |
-| Procurement | `GET /procurement/catalog`, `GET /procurement/demand-history`, `GET/POST /procurement/forecasts*`, `GET/POST/PUT/DELETE /procurement/supplier-policies*`, `GET/POST /procurement/recommendations*` |
 | WhatsApp Agent | `GET /whatsapp-agent/status`, `POST /whatsapp-agent/connect`, `POST /whatsapp-agent/invoices/:id/send-invoice`, `POST /whatsapp-agent/invoices/:id/send-reminder`, `POST /whatsapp-agent/run-reminders`, `GET /whatsapp-agent/history` |
-| WhatsApp Delivery & Diagnostics | `/whatsapp/*`, `/whatsapp-invoice-delivery/*`, `POST /whatsapp-diagnostic/phone-number` |
+| WhatsApp Invoice Delivery | `/whatsapp-invoice-delivery/*` |
 
 Protected routes expect an `Authorization: Bearer <token>` header.
+
+---
+
+## Backend tests
+
+Use a fresh temporary data directory and a loopback-only MongoDB replica set. Never use the application MongoDB URL or data directory. Start MongoDB in a separate terminal:
+
+```sh
+test_db_dir="$(mktemp -d)"
+mongod --dbpath "$test_db_dir" --bind_ip 127.0.0.1 --port 27146 --replSet legacyTest
+```
+
+Initialize the new instance and wait for it to become primary:
+
+```sh
+mongosh --host 127.0.0.1 --port 27146 --eval 'rs.initiate({_id:"legacyTest",members:[{_id:0,host:"127.0.0.1:27146"}]})'
+```
+
+Set `TEST_MONGODB_URI` in the shell running the tests. Use the MongoDB protocol, host `127.0.0.1`, port `27146`, database `intellibill_integration_test`, and the single query parameter `replicaSet=legacyTest`. Leave credentials out of the URL. The tests reject missing or different configuration before connecting. Each suite creates a uniquely named fixture database on the dedicated instance.
+
+Run the backend suite from the repository root with the test URI:
+
+```sh
+cd backend
+TEST_MONGODB_URI='mongodb://127.0.0.1:27146/intellibill_integration_test?replicaSet=legacyTest' npm test
+```
+
+Stop the disposable replica set after the tests finish.
 
 ---
 
@@ -230,7 +255,7 @@ Protected routes expect an `Authorization: Bearer <token>` header.
 | 5 | Accounting and ledgers | Core complete |
 | 6 | Staff roles and permissions (RBAC) | Core complete; activity logs & signatures pending |
 | 7 | Expenses | Core complete |
-| 8 | Forecasting & automation (predictive procurement, sales prediction, OCR deps) | Predictive procurement & sales prediction implemented; OCR bill-scan UI pending |
+| 8 | Forecasting & automation (sales prediction, OCR deps) | Sales prediction implemented; OCR bill-scan UI pending |
 | 9 | Reports and dashboard | Core complete; more reports pending |
 | 10 | PDF generation and WhatsApp integration | Implemented (jsPDF invoices + WhatsApp agent & delivery) |
 | 11 | UI/UX polish and mobile testing | In progress |
