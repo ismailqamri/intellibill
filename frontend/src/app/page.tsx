@@ -43,9 +43,19 @@ export default function DashboardPage() {
   const router = useRouter();
   const canWriteInventory = useHasPermission("inventory:write");
   const canAccessAccounting = useCanAccessRoute("/accounting");
+  const canAccessPrediction = useCanAccessRoute("/sales-prediction");
 
   const [products, setProducts] = useState<Product[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [predictionSummary, setPredictionSummary] = useState<{
+    predictedRevenue: number;
+    growthPercent: number;
+    totalUnitsToRestock: number;
+    productsNeedingRestock: number;
+    slowMovingCount: number;
+    deadStockCount: number;
+    topSuggestion?: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [salesRange, setSalesRange] = useState(30);
@@ -110,7 +120,34 @@ export default function DashboardPage() {
       )
       .finally(() => setLoading(false));
 
-  }, [router]);
+    if (canAccessPrediction) {
+      fetch(`${API_URL}/sales-prediction/overview?horizonDays=30&lookbackDays=90`, {
+        headers,
+        cache: "no-store",
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (json?.success && json.data?.kpis) {
+            const k = json.data.kpis;
+            const firstSug =
+              json.data.stockSuggestions?.[0]?.title ||
+              json.data.salesSuggestions?.[0]?.title;
+            setPredictionSummary({
+              predictedRevenue: k.predictedRevenue,
+              growthPercent: k.growthPercent,
+              totalUnitsToRestock: k.totalUnitsToRestock,
+              productsNeedingRestock: k.productsNeedingRestock,
+              slowMovingCount: k.slowMovingCount,
+              deadStockCount: k.deadStockCount,
+              topSuggestion: firstSug,
+            });
+          }
+        })
+        .catch(() => {
+          // Optional summary widget; keep dashboard resilient if unavailable
+        });
+    }
+  }, [router, canAccessPrediction]);
 
   /*
    * STOCK HELPERS
@@ -911,7 +948,57 @@ export default function DashboardPage() {
         </article>
       </section>
 
+      {canAccessPrediction && (
+        <section className="ib-card" style={{ marginTop: 16 }} aria-label="Sales and stock prediction summary">
+          <div className="ib-card-head">
+            <div>
+              <h3>Next 30 Days: Sales &amp; Stock Plan</h3>
+              <p>Expected sales, items to order soon, and slow-moving stock alerts</p>
+            </div>
+            <Link className="ib-link" href="/sales-prediction">
+              Open Sales &amp; Stock Planner →
+            </Link>
+          </div>
 
+          {!predictionSummary ? (
+            <div className="ib-empty">Loading sales &amp; stock plan…</div>
+          ) : (
+            <>
+              <dl className="ib-receivables-metrics">
+                <div>
+                  <dt>Expected 30-Day Sales</dt>
+                  <dd>
+                    {money(predictionSummary.predictedRevenue)}{" "}
+                    <small style={{ fontSize: 12, fontWeight: 500 }}>
+                      ({predictionSummary.growthPercent >= 0 ? "+" : ""}
+                      {predictionSummary.growthPercent}% vs recent)
+                    </small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Stock to Order</dt>
+                  <dd>
+                    {predictionSummary.totalUnitsToRestock} units ({predictionSummary.productsNeedingRestock} items)
+                  </dd>
+                </div>
+                <div>
+                  <dt>Slow-Moving Items</dt>
+                  <dd>{predictionSummary.slowMovingCount}</dd>
+                </div>
+                <div>
+                  <dt>Not Selling Recently</dt>
+                  <dd>{predictionSummary.deadStockCount}</dd>
+                </div>
+              </dl>
+              {predictionSummary.topSuggestion && (
+                <p style={{ marginTop: 10, fontSize: 13, color: "var(--ib-ink-soft)" }}>
+                  Top suggestion: <strong style={{ color: "var(--ib-ink)" }}>{predictionSummary.topSuggestion}</strong>
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      )}
     </>
   );
 }

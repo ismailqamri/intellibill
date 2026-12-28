@@ -4,7 +4,7 @@
 
 A GST-enabled ERP and billing system for wholesalers, distributors, retailers, supermarkets, medical stores and trading businesses. IntelliBill brings billing, inventory, purchases, accounting, customer/supplier management and reporting into a single application.
 
-> **Status:** Under active development. Core backend modules (billing, inventory, purchases, returns, accounting, RBAC, and WhatsApp delivery) are implemented alongside the Next.js frontend.
+> **Status:** Under active development. Core backend modules (billing, inventory, purchases, returns, accounting, RBAC, forecasting, and WhatsApp delivery) are implemented alongside the Next.js frontend.
 
 ---
 
@@ -52,8 +52,8 @@ A GST-enabled ERP and billing system for wholesalers, distributors, retailers, s
 - Sales, Purchase and GST reports with date filters (CGST / SGST / IGST, net GST)
 - Client-side PDF invoice generation (`jspdf`) and credit bill management
 
-### GST
-- GST returns, summaries and exports (`/gst`)
+### Sales Prediction
+- Sales prediction overview and per-product demand forecasts (`/sales-prediction`)
 
 ### Users & RBAC
 - Role-based access control across `admin`, `manager`, and `staff` roles with enforced backend route permissions and role/status management UI (`/users`)
@@ -208,6 +208,7 @@ Base URL: `/api`
 | Opening Balance | `GET/POST /opening-balance` |
 | Dashboard | `GET /dashboard` |
 | Reports | `GET /reports/sales`, `GET /reports/purchases`, `GET /reports/gst` (query: `from`, `to` as `YYYY-MM-DD`) |
+| Sales Prediction | `GET /sales-prediction/overview`, `GET /sales-prediction/products/:productId` |
 | WhatsApp Agent | `GET /whatsapp-agent/status`, `POST /whatsapp-agent/connect`, `POST /whatsapp-agent/invoices/:id/send-invoice`, `POST /whatsapp-agent/invoices/:id/send-reminder`, `POST /whatsapp-agent/run-reminders`, `GET /whatsapp-agent/history` |
 | WhatsApp Invoice Delivery | `/whatsapp-invoice-delivery/*` |
 
@@ -254,7 +255,7 @@ Stop the disposable replica set after the tests finish.
 | 5 | Accounting and ledgers | Core complete |
 | 6 | Staff roles and permissions (RBAC) | Core complete; activity logs & signatures pending |
 | 7 | Expenses | Core complete |
-| 8 | OCR bill scanning | OCR bill-scan UI pending |
+| 8 | Forecasting & automation (sales prediction, OCR deps) | Sales prediction implemented; OCR bill-scan UI pending |
 | 9 | Reports and dashboard | Core complete; more reports pending |
 | 10 | PDF generation and WhatsApp integration | Implemented (jsPDF invoices + WhatsApp agent & delivery) |
 | 11 | UI/UX polish and mobile testing | In progress |
