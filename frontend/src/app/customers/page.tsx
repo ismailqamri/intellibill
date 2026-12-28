@@ -1,7 +1,6 @@
 "use client";
-import RecordActions from "@/components/RecordActions";
 
-
+import RowActionMenu from "@/components/RowActionMenu";
 import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
 import { useHasPermission } from "@/lib/usePermission";
 import { useGlobalSearchSync } from "@/hooks/useGlobalSearchSync";
@@ -408,9 +407,8 @@ export default function CustomersPage() {
           </p>
         </div>
 
-        <button className="customers-primary-btn" onClick={openAddForm}>
-          <span>+</span>
-          Add Customer
+        <button type="button" className="ib-btn-primary" onClick={openAddForm}>
+          ＋ Add Customer
         </button>
       </section>
 
@@ -523,10 +521,11 @@ export default function CustomersPage() {
 
                     {!search && (
                       <button
-                        className="customers-secondary-btn"
+                        type="button"
+                        className="ib-btn-primary mx-auto"
                         onClick={openAddForm}
                       >
-                        + Add Customer
+                        ＋ Add Customer
                       </button>
                     )}
                   </td>
@@ -581,11 +580,18 @@ export default function CustomersPage() {
                     <td>{formatDate(customer.createdAt)}</td>
 
                     <td>
-                      <RecordActions name={customer.name} actions={[
-                        { label: "View", run: () => openCustomerDetails(customer) },
-                        { label: "Edit", run: () => openEditForm(customer) },
-                        canDeleteCustomer && { label: "Delete", run: () => handleDelete(customer) },
-                      ]} />
+                      <RowActionMenu
+                        label={`Actions for customer ${customer.name}`}
+                        actions={[
+                          { label: "View Customer", onSelect: () => openCustomerDetails(customer) },
+                          { label: "Edit Customer", onSelect: () => openEditForm(customer) },
+                          canDeleteCustomer && {
+                            label: "Delete Customer",
+                            destructive: true,
+                            onSelect: () => handleDelete(customer),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

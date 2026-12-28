@@ -1,7 +1,8 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
+import { RefreshCw, ShieldCheck, UserPlus, Users, X } from "lucide-react";
+import RowActionMenu from "@/components/RowActionMenu";
 import { getStoredUser } from "@/lib/auth";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, type UserRole } from "@/lib/rbac";
 import baseStyles from "../whatsapp/whatsapp.module.css";
@@ -308,6 +309,7 @@ export default function UsersAndRolesPage() {
               <tbody>
                 {users.map((member) => {
                   const isSelf = member._id === currentUserId;
+                  const actionsDisabled = !!busy || isSelf;
                   return (
                     <tr key={member._id}>
                       <td>
@@ -334,7 +336,7 @@ export default function UsersAndRolesPage() {
                           <select
                             aria-label={`Change role for ${member.name}`}
                             className={styles.roleSelect}
-                            disabled={!!busy || isSelf}
+                            disabled={actionsDisabled}
                             value={member.role}
                             onChange={(e) => {
                               const nextRole = e.target.value as UserRole;
@@ -357,43 +359,42 @@ export default function UsersAndRolesPage() {
                             ))}
                           </select>
 
-                          <button
-                            className={baseStyles.subtle}
-                            disabled={!!busy || isSelf}
-                            onClick={() =>
-                              void runAction(`status-${member._id}`, async () => {
-                                const res = await api<{ message: string }>(
-                                  `/${member._id}/status`,
-                                  {
-                                    method: "PATCH",
-                                    body: JSON.stringify({ isActive: !member.isActive }),
+                          <RowActionMenu
+                            label={`Actions for ${member.name}`}
+                            actions={[
+                              {
+                                label: member.isActive ? "Deactivate" : "Activate",
+                                disabled: actionsDisabled,
+                                onSelect: () =>
+                                  void runAction(`status-${member._id}`, async () => {
+                                    const res = await api<{ message: string }>(
+                                      `/${member._id}/status`,
+                                      {
+                                        method: "PATCH",
+                                        body: JSON.stringify({ isActive: !member.isActive }),
+                                      }
+                                    );
+                                    setNotice(res.message);
+                                  }),
+                              },
+                              {
+                                label: "Delete",
+                                disabled: actionsDisabled,
+                                destructive: true,
+                                onSelect: () => {
+                                  if (!window.confirm(`Permanently delete ${member.name} (${member.email})?`)) {
+                                    return;
                                   }
-                                );
-                                setNotice(res.message);
-                              })
-                            }
-                          >
-                            {member.isActive ? "Deactivate" : "Activate"}
-                          </button>
-
-                          <button
-                            className={baseStyles.subtle}
-                            disabled={!!busy || isSelf}
-                            aria-label={`Delete ${member.name}`}
-                            onClick={() => {
-                              if (!window.confirm(`Permanently delete ${member.name} (${member.email})?`)) {
-                                return;
-                              }
-                              void runAction(`del-${member._id}`, async () => {
-                                const res = await api<{ message: string }>(`/${member._id}`, {
-                                  method: "DELETE",
-                                });
-                                setNotice(res.message);
-                              });
-                            }}
-                          >
-                            <Trash2 size={14} /> Delete
-                          </button>
+                                  void runAction(`del-${member._id}`, async () => {
+                                    const res = await api<{ message: string }>(`/${member._id}`, {
+                                      method: "DELETE",
+                                    });
+                                    setNotice(res.message);
+                                  });
+                                },
+                              },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>

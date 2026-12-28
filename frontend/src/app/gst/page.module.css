@@ -1,15 +1,23 @@
 .page {
-  --ink: #173330;
-  --sub: #546761;
-  --edge: #dce4df;
-  --accent: #096a59;
-  color: var(--ink);
+  --gst-accent: #096a59;
+  --gst-highlight: #124c43;
+  --gst-warning-text: #814716;
+  --gst-error-text: #a33020;
+  color: var(--ib-ink);
+  color-scheme: light;
   max-width: 1420px;
   padding: clamp(14px, 3vw, 38px);
   margin: auto;
   font-size: 14px;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
+}
+:global(html[data-theme="dark"]) .page {
+  --gst-accent: color-mix(in srgb, #096a59 42%, var(--ib-ink));
+  --gst-highlight: var(--ib-primary);
+  --gst-warning-text: color-mix(in srgb, var(--ib-warn) 45%, var(--ib-ink));
+  --gst-error-text: color-mix(in srgb, var(--ib-bad) 45%, var(--ib-ink));
+  color-scheme: dark;
 }
 .page header,
 .filters,
@@ -32,7 +40,7 @@
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--gst-accent);
 }
 .page h1 {
   font-size: clamp(26px, 3vw, 34px);
@@ -44,8 +52,7 @@
   cursor: pointer;
   font-weight: 600;
 }
-.page button,
-.page input {
+.page button {
   min-height: 40px;
   padding: 8px 14px;
   border-radius: 9px;
@@ -53,16 +60,17 @@
 .switch {
   gap: 4px;
   border-radius: 12px;
-  background: #e5ebe8;
+  border: 1px solid var(--ib-line);
+  background: var(--ib-bg);
   padding: 4px;
 }
 .switch button {
-  color: var(--sub);
+  color: var(--ib-ink-soft);
 }
 .switch button[aria-pressed="true"] {
-  background: white;
-  color: var(--accent);
-  box-shadow: 0 1px 5px #16362b20;
+  background: var(--ib-surface);
+  color: var(--gst-accent);
+  box-shadow: inset 0 0 0 1px var(--ib-line);
 }
 .filters {
   justify-content: flex-start;
@@ -73,22 +81,36 @@
   font-weight: 600;
   font-size: 13px;
 }
-.filters input {
-  display: block;
-  width: 100%;
+.filters label :global(.ib-date) {
   margin-top: 5px;
-  color: var(--ink);
-  background: white;
-  border: 1px solid var(--edge);
 }
-.filters button {
-  background: var(--accent);
-  color: white;
+/* Radix renders the calendar in a portal outside the GST page. */
+:global(body):has(.page) :global([data-slot="popover-content"]):has(:global([data-slot="calendar"])) {
+  border-color: var(--ib-line);
+}
+.filters > button {
+  background: var(--ib-primary);
+  color: var(--ib-primary-ink);
+}
+.filters > button:hover:not(:disabled) {
+  filter: brightness(.92);
+}
+.switch button:hover:not([aria-pressed="true"]):not(:disabled) {
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+}
+.page button:disabled {
+  opacity: .62;
+  cursor: not-allowed;
+}
+.page :is(button, summary):focus-visible {
+  outline: 2px solid var(--ib-accent);
+  outline-offset: 2px;
 }
 .filters span,
 .page footer,
 .page p {
-  color: var(--sub);
+  color: var(--ib-ink-soft);
   font-size: 13px;
   margin: 10px 0;
 }
@@ -102,28 +124,30 @@
 .panel,
 .message,
 .review {
-  border: 1px solid var(--edge);
+  border: 1px solid var(--ib-line);
   border-radius: 14px;
   padding: 18px;
-  background: white;
+  background: var(--ib-surface);
   min-width: 0;
 }
 .cards article {
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ib-ink-soft);
 }
 .cards strong {
   display: block;
   font-size: clamp(18px, 1.5vw, 24px);
   letter-spacing: -0.45px;
-  color: var(--ink);
+  color: var(--ib-ink);
   margin-top: 6px;
   overflow-wrap: anywhere;
 }
+.cards article:first-child {
+  background: var(--gst-highlight);
+}
 .cards article:first-child,
 .cards article:first-child strong {
-  background: #124c43;
-  color: #fff;
+  color: var(--ib-primary-ink);
 }
 .panel,
 .review,
@@ -148,7 +172,7 @@
 }
 .scroll :is(td, th) {
   padding: 12px;
-  border-bottom: 1px solid #e8eeeb;
+  border-bottom: 1px solid var(--ib-line);
 }
 .scroll th:first-child {
   text-align: left;
@@ -156,17 +180,17 @@
 .scroll thead th {
   position: sticky;
   top: 0;
-  background: #f1f6f3;
-  color: var(--sub);
+  background: var(--ib-bg);
+  color: var(--ib-ink-soft);
   font-weight: 600;
 }
 .scroll tbody tr:hover {
-  background: #f5faf7;
+  background: color-mix(in srgb, var(--ib-surface) 94%, var(--ib-ink));
 }
 .review {
-  background: #fff7e7;
-  color: #814716;
-  border-color: #f1d9af;
+  background: var(--ib-warn-bg);
+  color: var(--gst-warning-text);
+  border-color: color-mix(in srgb, var(--ib-warn) 35%, var(--ib-line));
 }
 .review p {
   color: inherit;
@@ -176,11 +200,12 @@
   padding-block: 42px;
 }
 .message[role="alert"] {
-  color: #a33020;
+  background: var(--ib-bad-bg);
+  color: var(--gst-error-text);
 }
 .page footer {
   padding: 14px 0;
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--ib-line);
 }
 @media (max-width: 600px) {
   .filters {
@@ -189,9 +214,6 @@
   .filters label {
     flex: 1;
     min-width: 130px;
-  }
-  .filters input {
-    padding: 7px;
   }
   .filters span {
     width: 100%;

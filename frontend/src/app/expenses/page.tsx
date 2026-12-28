@@ -4,6 +4,7 @@ import DateField from "@/components/DateField";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import AddExpenseModal from "@/components/expenses/AddExpenseModal";
+import RowActionMenu from "@/components/RowActionMenu";
 import { fetchExpenses } from "@/lib/expenseApi";
 import {
   expenseCategories, expensePaymentMethods, filterExpenses, summarizeExpenses,
@@ -166,7 +167,12 @@ export default function ExpensesPage() {
                     <td>{date(expense.createdAt)}</td><td>{expense.title}</td><td>{expense.category}</td>
                     <td>{methodLabel(expense.paymentMethod)}</td><td>{expense.withdrawnBy || "—"}</td>
                     <td className={expenseStyles.notes}>{expense.notes || "—"}</td><td>{money(expense.amount)}</td>
-                    <td><button className={expenseStyles.view} onClick={() => setDetail(expense)}>View details</button></td>
+                    <td>
+                      <RowActionMenu
+                        label={`Actions for expense ${expense.title}`}
+                        actions={[{ label: "View details", onSelect: () => setDetail(expense) }]}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>

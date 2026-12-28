@@ -2,6 +2,7 @@
 import DateField from "@/components/DateField";
 
 
+import RowActionMenu from "@/components/RowActionMenu";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   FileText,
@@ -1563,18 +1564,20 @@ export default function PurchasesPage() {
 
                         <td>
 
-                          <button
-                            type="button"
-                            className="purchases-view-btn"
-                            onClick={() =>
-                              openPurchase(
-                                purchase._id
-                              )
-                            }
-                          >
-                            View
-                          </button>
-                          <button type="button" className="purchases-view-btn" disabled={purchase.balanceAmount <= 0} onClick={() => { setViewPurchase(null); setPaymentPurchase(purchase); }}>Record Payment</button>
+                          <RowActionMenu
+                            label={`Actions for purchase ${purchase.billNumber}`}
+                            actions={[
+                              { label: "View Purchase Details", onSelect: () => openPurchase(purchase._id) },
+                              {
+                                label: "Record Payment",
+                                disabled: purchase.balanceAmount <= 0,
+                                onSelect: () => {
+                                  setViewPurchase(null);
+                                  setPaymentPurchase(purchase);
+                                },
+                              },
+                            ]}
+                          />
 
                         </td>
 

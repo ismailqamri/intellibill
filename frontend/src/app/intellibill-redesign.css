@@ -105,6 +105,7 @@
 .ib-sidebar {
   width: 230px;
   flex-shrink: 0;
+  align-self: flex-start;
 
   height: 100vh;
   height: 100dvh;
@@ -117,10 +118,8 @@
 
   padding: 14px 12px;
 
-  position: fixed;
+  position: sticky;
   top: 0;
-  left: 0;
-  bottom: 0;
   z-index: 30;
 
   overflow: hidden;
@@ -456,18 +455,11 @@
   flex: 1;
 
   min-width: 0;
-  margin-left: 230px;
 
   display: flex;
   flex-direction: column;
 
   background: var(--ib-bg);
-
-  transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.ib-sidebar-collapsed .ib-main {
-  margin-left: 68px;
 }
 
 
@@ -494,7 +486,16 @@
 }
 
 .ib-heading {
-  min-width: max-content;
+  min-width: 0;
+}
+
+.ib-crumb,
+.ib-page-title,
+.ib-avatar-name,
+.ib-avatar-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ib-crumb {
@@ -515,6 +516,7 @@
 .ib-search {
   flex: 1;
 
+  min-width: 112px;
   max-width: 360px;
 
   display: flex;
@@ -770,6 +772,7 @@
 /* Top actions */
 
 .ib-top-actions {
+  min-width: 0;
   display: flex;
   align-items: center;
 
@@ -808,6 +811,7 @@
   border: 1px solid var(--ib-line);
   background: var(--ib-bg);
   color: var(--ib-ink);
+  min-width: 0;
   max-width: 210px;
 }
 
@@ -854,6 +858,7 @@
 }
 
 .ib-icon-btn {
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
 
@@ -901,6 +906,7 @@
 /* Avatar */
 
 .ib-avatar {
+  min-width: 0;
   display: flex;
   align-items: center;
 
@@ -911,7 +917,12 @@
   border-left: 1px solid var(--ib-line);
 }
 
+.ib-avatar > div:last-child {
+  min-width: 0;
+}
+
 .ib-avatar-circle {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
 
@@ -1656,6 +1667,7 @@
   .ib-search {
     flex: 0 0 auto;
     width: 34px;
+    min-width: 0;
     height: 34px;
     padding: 0;
     justify-content: center;
@@ -1686,11 +1698,6 @@
     bottom: 0;
 
     transform: translateX(-100%);
-  }
-
-  .ib-main,
-  .ib-sidebar-collapsed .ib-main {
-    margin-left: 0;
   }
 
   .ib-mobile-open .ib-sidebar {
@@ -1808,14 +1815,8 @@
     padding: 16px;
   }
 }
-/* Keep the workspace controls in view as long tables scroll. */
 .ib-sidebar {
-  height: 100dvh;
-  align-self: flex-start;
   padding-block: clamp(8px, 1.6vh, 18px);
-}
-@media (min-width: 901px) {
-  .ib-sidebar { position: sticky; top: 0; }
 }
 .ib-nav { flex: 1; min-height: 0; gap: 1px; margin: 0 0 8px; }
 .ib-sidebar .ib-nav-link { flex: 1 1 40px; max-height: 42px; min-height: 0; padding-block: 0; font-size: 13px; }
@@ -1850,9 +1851,19 @@
 .ib-product-modal .inventory-form-actions { grid-column: 1/-1; }
 @media (max-width: 650px) {
   .ib-back span { display: none; }
-  .ib-topbar { gap: 6px; padding-inline: 10px; }
-  .ib-heading { min-width: 0; }
-  .ib-page-title { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  .ib-topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+
+  .ib-heading {
+    flex: 1 1 7rem;
+  }
+
+  .ib-top-actions {
+    flex-shrink: 0;
+  }
 }
 @media (max-height: 580px) {
   .ib-sidebar { width: 230px; }

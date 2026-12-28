@@ -1,5 +1,6 @@
 "use client";
 
+import RowActionMenu from "@/components/RowActionMenu";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -766,7 +767,7 @@ export default function WhatsAppAgentPage() {
                     <th>Total / Status</th>
                     <th>WhatsApp Number</th>
                     <th>Agent Status</th>
-                    <th>Send Direct PDF</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -810,45 +811,43 @@ export default function WhatsAppAgentPage() {
                           )}
                         </td>
                         <td>
-                          <div className={styles.actionsRow}>
-                            <button
-                              disabled={!!busy || !connected || !!inv.invoiceIneligibleReason}
-                              onClick={() => {
-                                if (
-                                  alreadySent &&
-                                  !window.confirm(
-                                    `Resend GST Invoice PDF ${inv.invoiceNumber} to +${inv.recipient}?`
-                                  )
-                                ) {
-                                  return;
-                                }
-                                void runAction(`inv-${inv._id}`, async () => {
-                                  const res = await api<{ message: string }>(
-                                    `/invoices/${inv._id}/send-invoice`,
-                                    {
-                                      method: "POST",
-                                      body: JSON.stringify({ allowResend: !!alreadySent }),
-                                    }
-                                  );
-                                  setNotice(res.message);
-                                });
-                              }}
-                            >
-                              <Send size={14} />{" "}
-                              {busy === `inv-${inv._id}`
-                                ? "Sending PDF…"
-                                : alreadySent
-                                  ? "Resend PDF"
-                                  : "Send PDF"}
-                            </button>
-                            <button
-                              className={baseStyles.subtle}
-                              disabled={!!busy}
-                              onClick={() => void openPreview(inv._id, "invoice")}
-                            >
-                              Preview / wa.me
-                            </button>
-                          </div>
+                          <RowActionMenu
+                            label={`Actions for WhatsApp invoice ${inv.invoiceNumber}`}
+                            busyLabel={busy === `inv-${inv._id}` ? "Sending PDF" : undefined}
+                            actions={[
+                              {
+                                label: busy === `inv-${inv._id}`
+                                  ? "Sending PDF…"
+                                  : alreadySent ? "Resend PDF" : "Send PDF",
+                                disabled: !!busy || !connected || !!inv.invoiceIneligibleReason,
+                                onSelect: () => {
+                                  if (
+                                    alreadySent &&
+                                    !window.confirm(
+                                      `Resend GST Invoice PDF ${inv.invoiceNumber} to +${inv.recipient}?`
+                                    )
+                                  ) {
+                                    return;
+                                  }
+                                  void runAction(`inv-${inv._id}`, async () => {
+                                    const res = await api<{ message: string }>(
+                                      `/invoices/${inv._id}/send-invoice`,
+                                      {
+                                        method: "POST",
+                                        body: JSON.stringify({ allowResend: !!alreadySent }),
+                                      }
+                                    );
+                                    setNotice(res.message);
+                                  });
+                                },
+                              },
+                              {
+                                label: "Preview / wa.me",
+                                disabled: !!busy,
+                                onSelect: () => void openPreview(inv._id, "invoice"),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );

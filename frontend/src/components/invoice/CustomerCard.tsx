@@ -135,13 +135,13 @@ export default function CustomerCard({
 
   return (
     <section className="invoice-card">
-      <div className="invoice-card-heading">
+      <div className="invoice-card-heading invoice-customer-heading">
         <div>
           <h2>Customer</h2>
           <p>Pick the billing customer and invoice dates.</p>
         </div>
 
-        <button type="button" className="invoice-soft-btn" onClick={onNewCustomer}>
+        <button type="button" className="ib-btn-primary shrink-0 whitespace-nowrap" onClick={onNewCustomer}>
           <Plus size={16} aria-hidden="true" />
           New customer
         </button>

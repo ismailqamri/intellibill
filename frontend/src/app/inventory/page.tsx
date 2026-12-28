@@ -1,10 +1,10 @@
 "use client";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import RecordActions from "@/components/RecordActions";
-
-
+import RowActionMenu from "@/components/RowActionMenu";
+import { Boxes, CircleAlert, IndianRupee, Package, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { purchaseUnits } from "@/lib/purchaseMath.mjs";
@@ -433,76 +433,79 @@ export default function InventoryPage() {
   return (
     <main className="inventory-page">
       <div className="inventory-shell">
-        <div className="inventory-header">
+        <header className="ib-hero">
           <div>
-            <p className="inventory-eyebrow">INVENTORY MANAGEMENT</p>
+            <div className="ib-hello">Inventory management</div>
             <h1>Inventory</h1>
-            <p className="inventory-subtitle">
+            <p>
               Manage products, MRP, GST and available stock.
             </p>
           </div>
 
           <div className="inventory-header-actions">
             <button
+              type="button"
               className="inventory-secondary-button"
               onClick={loadProducts}
             >
-              ↻ Refresh
+              <RefreshCw size={15} aria-hidden="true" />
+              Refresh
             </button>
 
             {canWriteInventory && (
               <button
-                className="inventory-primary-button"
+                type="button"
+                className="ib-btn-primary"
                 onClick={openAddForm}
               >
-                + Add Product
+                ＋ Add Product
               </button>
             )}
           </div>
-        </div>
+        </header>
 
         {message && <div className="inventory-message">{message}</div>}
-        {error && !showForm && <div className="inventory-error">{error}</div>}
+        {error && !showForm && <div className="ib-error">{error}</div>}
 
-        <section className="inventory-stats">
-          <article className="inventory-stat-card">
-            <span className="inventory-stat-icon">📦</span>
-            <div>
-              <p>Total Products</p>
-              <strong>{stats.total}</strong>
+        <section className="ib-kpis inventory-stats" aria-label="Inventory summary">
+          <article className="ib-kpi">
+            <div className="ib-kpi-top">
+              <span className="ib-kpi-icon"><Package size={16} aria-hidden="true" /></span>
             </div>
+            <div className="ib-kpi-label">Total Products</div>
+            <div className="ib-kpi-value ib-num">{stats.total}</div>
           </article>
 
-          <article className="inventory-stat-card">
-            <span className="inventory-stat-icon inventory-icon-green">▤</span>
-            <div>
-              <p>Total Units</p>
-              <strong>{stats.totalUnits}</strong>
+          <article className="ib-kpi">
+            <div className="ib-kpi-top">
+              <span className="ib-kpi-icon"><Boxes size={16} aria-hidden="true" /></span>
             </div>
+            <div className="ib-kpi-label">Total Units</div>
+            <div className="ib-kpi-value ib-num">{stats.totalUnits}</div>
           </article>
 
-          <article className="inventory-stat-card">
-            <span className="inventory-stat-icon inventory-icon-orange">⚠</span>
-            <div>
-              <p>Low Stock</p>
-              <strong>{stats.lowStock}</strong>
+          <article className="ib-kpi warn">
+            <div className="ib-kpi-top">
+              <span className="ib-kpi-icon"><TriangleAlert size={16} aria-hidden="true" /></span>
             </div>
+            <div className="ib-kpi-label">Low Stock</div>
+            <div className="ib-kpi-value ib-num">{stats.lowStock}</div>
           </article>
 
-          <article className="inventory-stat-card">
-            <span className="inventory-stat-icon inventory-icon-red">!</span>
-            <div>
-              <p>Out of Stock</p>
-              <strong>{stats.outOfStock}</strong>
+          <article className="ib-kpi bad">
+            <div className="ib-kpi-top">
+              <span className="ib-kpi-icon"><CircleAlert size={16} aria-hidden="true" /></span>
             </div>
+            <div className="ib-kpi-label">Out of Stock</div>
+            <div className="ib-kpi-value ib-num">{stats.outOfStock}</div>
           </article>
 
-          <article className="inventory-stat-card inventory-value-card">
-            <span className="inventory-stat-icon inventory-icon-purple">₹</span>
-            <div>
-              <p>Stock Value at MRP</p>
-              <strong>{formatCurrency(stats.inventoryValue)}</strong>
+          <article className="ib-kpi inventory-value-card">
+            <div className="ib-kpi-top">
+              <span className="ib-kpi-icon"><IndianRupee size={16} aria-hidden="true" /></span>
             </div>
+            <div className="ib-kpi-label">Stock Value at MRP</div>
+            <div className="ib-kpi-value ib-num">{formatCurrency(stats.inventoryValue)}</div>
           </article>
         </section>
 
@@ -512,7 +515,7 @@ export default function InventoryPage() {
               <DialogTitle>{editingProduct ? "Edit Product" : "Add Product"}</DialogTitle>
               <DialogDescription>MRP is the customer-facing price including GST.</DialogDescription>
             </DialogHeader>
-            {error && <div role="alert" className="inventory-error">{error}</div>}
+            {error && <div role="alert" className="ib-error">{error}</div>}
             <form
               className="inventory-form-grid"
               onSubmit={saveProduct}
@@ -647,7 +650,7 @@ export default function InventoryPage() {
 
                 <Button
                   type="submit"
-
+                  className="ib-btn-primary h-auto"
                   disabled={saving}
                 >
                   {saving
@@ -661,24 +664,26 @@ export default function InventoryPage() {
           </DialogContent>
         </Dialog>
 
-        <section className="inventory-table-card">
-          <div className="inventory-table-heading">
+        <section className="ib-card" aria-labelledby="inventory-products-heading">
+          <div className="ib-card-head inventory-table-heading">
             <div>
-              <h2>Products</h2>
+              <h2 id="inventory-products-heading">Products</h2>
               <p>{filteredProducts.length} products shown</p>
             </div>
 
             <div className="inventory-filters">
               <div className="inventory-search">
-                <span>⌕</span>
+                <Search size={15} aria-hidden="true" />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search products..."
+                  aria-label="Search products"
                 />
               </div>
 
               <select
+                aria-label="Filter by category"
                 value={categoryFilter}
                 onChange={(event) => setCategoryFilter(event.target.value)}
               >
@@ -690,6 +695,7 @@ export default function InventoryPage() {
               </select>
 
               <select
+                aria-label="Filter by stock status"
                 value={stockFilter}
                 onChange={(event) => setStockFilter(event.target.value)}
               >
@@ -703,7 +709,7 @@ export default function InventoryPage() {
 
           {filteredProducts.length === 0 ? (
             <div className="inventory-empty">
-              <div>📦</div>
+              <span className="ib-kpi-icon"><Package size={16} aria-hidden="true" /></span>
               <h3>No products found</h3>
               <p>
                 {products.length === 0
@@ -713,10 +719,11 @@ export default function InventoryPage() {
 
               {products.length === 0 && canWriteInventory && (
                 <button
-                  className="inventory-primary-button"
+                  type="button"
+                  className="ib-btn-primary"
                   onClick={openAddForm}
                 >
-                  + Add Product
+                  ＋ Add Product
                 </button>
               )}
             </div>
@@ -725,15 +732,17 @@ export default function InventoryPage() {
               <table className="inventory-table">
                 <thead>
                   <tr>
-                    <th>Product</th>
-                    <th>Category</th>
-                    <th>MRP (Incl. GST)</th>
-                    <th>GST</th>
-                    <th>Stock</th>
-                    <th>Reorder</th>
-                    <th>Status</th>
-                    <th>HSN</th>
-                    {(canWriteInventory || canDeleteInventory) && <th>Actions</th>}
+                    <th scope="col">Product</th>
+                    <th scope="col" className="inventory-col-category">Category</th>
+                    <th scope="col" className="inventory-col-price inventory-number">MRP (Incl. GST)</th>
+                    <th scope="col" className="inventory-col-gst inventory-number">GST</th>
+                    <th scope="col" className="inventory-col-stock inventory-number">Stock</th>
+                    <th scope="col" className="inventory-col-reorder inventory-number">Reorder</th>
+                    <th scope="col" className="inventory-col-status">Status</th>
+                    <th scope="col" className="inventory-col-hsn">HSN</th>
+                    {(canWriteInventory || canDeleteInventory) && (
+                      <th scope="col" className="inventory-row-actions">Actions</th>
+                    )}
                   </tr>
                 </thead>
 
@@ -760,17 +769,17 @@ export default function InventoryPage() {
 
                         <td>{product.category || "—"}</td>
 
-                        <td className="inventory-price">
+                        <td className="inventory-price inventory-number">
                           {product.price == null ? "—" : formatCurrency(product.price)}
                         </td>
 
-                        <td>{product.gstRate ?? 0}%</td>
+                        <td className="inventory-number">{product.gstRate ?? 0}%</td>
 
-                        <td>
+                        <td className="inventory-number">
                           <strong>{product.stock ?? 0}{product.unit ? ` ${product.unit}` : ""}</strong>
                         </td>
 
-                        <td>{product.reorderLevel ?? 10}</td>
+                        <td className="inventory-number">{product.reorderLevel ?? 10}</td>
 
                         <td>
                           <span
@@ -783,11 +792,20 @@ export default function InventoryPage() {
                         <td>{product.hsnCode || "—"}</td>
 
                         {(canWriteInventory || canDeleteInventory) && (
-                          <td>
-                            <RecordActions name={product.name} actions={[
-                        canWriteInventory && { label: "Edit", run: () => openEditForm(product) },
-                        canDeleteInventory && { label: "Delete", run: () => deleteProduct(product), disabled: deletingId === product._id },
-                      ]} />
+                          <td className="inventory-row-actions">
+                            <RowActionMenu
+                              label={`Actions for product ${product.name}`}
+                              busyLabel={deletingId === product._id ? "Deleting product" : undefined}
+                              actions={[
+                                canWriteInventory && { label: "Edit Product", onSelect: () => openEditForm(product) },
+                                canDeleteInventory && {
+                                  label: deletingId === product._id ? "Deleting…" : "Delete Product",
+                                  destructive: true,
+                                  disabled: deletingId === product._id,
+                                  onSelect: () => deleteProduct(product),
+                                },
+                              ]}
+                            />
                           </td>
                         )}
                       </tr>

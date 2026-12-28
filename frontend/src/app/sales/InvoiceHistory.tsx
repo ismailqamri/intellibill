@@ -1,8 +1,7 @@
 "use client";
+
 import DateField from "@/components/DateField";
-import RecordActions from "@/components/RecordActions";
-
-
+import RowActionMenu from "@/components/RowActionMenu";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -111,11 +110,31 @@ export default function InvoiceHistory({ credit = false }: { credit?: boolean })
             <td><Link href={`/invoices/${invoice._id}`}>{invoice.invoiceNumber || "—"}</Link></td><td>{customerName(invoice)}</td><td>{date(invoice.invoiceDate || invoice.createdAt)}</td><td>{date(invoice.dueDate)}</td><td>{money(invoice.grandTotal || 0)}</td><td><span className={styles.badge} data-status={invoice.paymentStatus}>{invoice.paymentStatus || "—"}</span>
               {canReceivePayment(invoice) && <small className={styles.balance}>Balance {money(invoice.balanceAmount ?? 0)}</small>}
             </td>
-            <td><RecordActions name={invoice.invoiceNumber || invoice._id} actions={[
-              { label: "View details", run: () => router.push("/invoices/" + invoice._id) },
-              { label: "Download PDF", run: () => download(invoice._id), disabled: downloading !== null },
-              canReceivePayment(invoice) && { label: "Record Payment", run: () => setPaymentInvoice({ ...invoice, invoiceNumber: invoice.invoiceNumber || "", grandTotal: invoice.grandTotal || 0, paidAmount: invoice.paidAmount || 0, balanceAmount: invoice.balanceAmount || 0, paymentStatus: invoice.paymentStatus || "PENDING" }) }
-            ]} /></td>
+            <td>
+              <RowActionMenu
+                label={`Actions for invoice ${invoice.invoiceNumber || invoice._id}`}
+                busyLabel={downloading === invoice._id ? "Downloading PDF" : undefined}
+                actions={[
+                  { label: "View Details", href: `/invoices/${invoice._id}` },
+                  {
+                    label: downloading === invoice._id ? "Downloading…" : "Download PDF",
+                    disabled: downloading !== null,
+                    onSelect: () => void download(invoice._id),
+                  },
+                  canReceivePayment(invoice) && {
+                    label: "Record Payment",
+                    onSelect: () => setPaymentInvoice({
+                      ...invoice,
+                      invoiceNumber: invoice.invoiceNumber || "",
+                      grandTotal: invoice.grandTotal || 0,
+                      paidAmount: invoice.paidAmount || 0,
+                      balanceAmount: invoice.balanceAmount || 0,
+                      paymentStatus: invoice.paymentStatus || "PENDING",
+                    }),
+                  },
+                ]}
+              />
+            </td>
           </tr>)}</tbody></table>
       </div>
       {!loading && filtered.length > 0 && <nav className={styles.pagination} aria-label="Invoice pagination"><span>Page {currentPage} of {pages}</span><button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button><button disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Next</button></nav>}

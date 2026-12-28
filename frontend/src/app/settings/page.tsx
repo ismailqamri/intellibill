@@ -439,8 +439,8 @@ export default function CompanySettingsPage() {
           </div>
         </header>
 
-        {message && <div className="settings-message">{message}</div>}
-        {error && <div className="settings-error">{error}</div>}
+        {message && <div className="settings-message" role="status">{message}</div>}
+        {error && <div className="settings-error" role="alert">{error}</div>}
 
         <form className="settings-form" onSubmit={saveSettings}>
           {sections.map((section) => (
@@ -495,7 +495,7 @@ export default function CompanySettingsPage() {
                           type="file"
                           accept="image/png,image/jpeg,image/webp"
                           onChange={handleLogoFileChange}
-                          hidden
+                          className="sr-only"
                         />
                       </label>
                       {form.logoUrl.trim() && (

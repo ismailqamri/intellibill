@@ -1,0 +1,38 @@
+.checklist {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 9px 11px;
+  list-style: none;
+  border: 1px solid #e7e3d9;
+  border-radius: 8px;
+  background: #f6f4ef;
+  color: #5b6560;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.checklist svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.checklist [data-satisfied="true"] {
+  color: var(--ib-good);
+}
+
+.fieldError {
+  color: #9f3426;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.confirmationError:not(:empty) {
+  margin-top: 7px;
+}

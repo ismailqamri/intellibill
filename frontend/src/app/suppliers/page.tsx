@@ -1,12 +1,13 @@
 "use client";
-import RecordActions from "@/components/RecordActions";
 
-
+import RowActionMenu from "@/components/RowActionMenu";
 import { parseSupplierList } from "@/lib/supplierResponses";
 import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
 import { useHasPermission } from "@/lib/usePermission";
 import { useGlobalSearchSync } from "@/hooks/useGlobalSearchSync";
+import { Building2, IndianRupee, Plus, ReceiptText, Search, UserCheck } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import styles from "./suppliers.module.css";
 
 type Supplier = {
   _id: string;
@@ -179,6 +180,7 @@ export default function SuppliersPage() {
 
   const balancesAvailable = suppliersLoaded && suppliers.every(supplier => Number.isFinite(outstandingMap[supplier._id]));
   const totalSuppliers = suppliers.length;
+  const supplierCount = `${totalSuppliers} ${totalSuppliers === 1 ? "supplier" : "suppliers"}`;
 
   const activeSuppliers = suppliers.filter(
     (supplier) => supplier.isActive !== false
@@ -359,249 +361,173 @@ export default function SuppliersPage() {
     if (selectedSupplier) void openSupplierDetails(selectedSupplier);
   });
 
+  const stats = [
+    { label: "Total Suppliers", value: suppliersLoaded ? totalSuppliers : "Unavailable", icon: Building2 },
+    { label: "Active Suppliers", value: suppliersLoaded ? activeSuppliers : "Unavailable", icon: UserCheck },
+    { label: "GST Registered", value: suppliersLoaded ? gstRegistered : "Unavailable", icon: ReceiptText },
+    { label: "Outstanding Payable", value: balancesAvailable ? formatCurrency(totalOutstanding) : "Unavailable", icon: IndianRupee },
+  ];
+
   return (
-    <main className="customers-page suppliers-page">
-      <div className="customers-container">
-        <div className="customers-header">
+    <main className={styles.page}>
+      <header className="ib-hero">
+        <div>
+          <div className="ib-hello">PURCHASE MANAGEMENT</div>
+          <h1>Suppliers</h1>
+          <p>Manage suppliers, credit terms, and outstanding purchase balances.</p>
+        </div>
+
+        {canWriteSupplier && (
+          <button type="button" className="ib-btn-primary" onClick={openAddForm}>
+            <Plus size={16} aria-hidden="true" />
+            Add Supplier
+          </button>
+        )}
+      </header>
+
+      {error && !showForm && <div className="ib-error" role="alert">{error}</div>}
+
+      <section className={`ib-kpis ${styles.stats}`} aria-label="Supplier summary">
+        {stats.map(({ label, value, icon: Icon }) => (
+          <article className="ib-kpi" key={label}>
+            <div className="ib-kpi-top">
+              <span className="ib-kpi-icon"><Icon size={16} aria-hidden="true" /></span>
+            </div>
+            <div className="ib-kpi-label">{label}</div>
+            <div className="ib-kpi-value ib-num">{loading ? "—" : value}</div>
+          </article>
+        ))}
+      </section>
+
+      <section className={`ib-card ${styles.directory}`} aria-labelledby="supplier-directory">
+        <div className={`ib-card-head ${styles.directoryHeading}`}>
           <div>
-            <div className="customers-eyebrow">PURCHASE MANAGEMENT</div>
-            <h1>Suppliers</h1>
+            <h2 id="supplier-directory">Supplier Directory</h2>
             <p>
-              Manage suppliers, credit terms, and outstanding purchase
-              balances.
+              {suppliersLoaded
+                ? `${filteredSuppliers.length === totalSuppliers ? "" : `${filteredSuppliers.length} of `}${supplierCount}`
+                : loading ? "Loading supplier records…" : "Supplier count unavailable"}
             </p>
           </div>
 
-          {canWriteSupplier && (
-            <button
-              type="button"
-              className="customers-primary-btn"
-              onClick={openAddForm}
-            >
-              <span>＋</span>
-              Add Supplier
-            </button>
-          )}
+          <div className={styles.search}>
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search suppliers"
+              placeholder="Search suppliers…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
         </div>
 
-        {error && (
-          <div className="customers-error">
-            {error}
+        {loading ? (
+          <div className={styles.empty} role="status">Loading suppliers…</div>
+        ) : filteredSuppliers.length === 0 ? (
+          <div className={styles.empty}>
+            <span className="ib-kpi-icon"><Building2 size={16} aria-hidden="true" /></span>
+            <h3>{search ? "No suppliers found" : "No suppliers yet"}</h3>
+            <p>
+              {search
+                ? "Try a different search term."
+                : "Add your first supplier to start managing purchases."}
+            </p>
+            {!search && canWriteSupplier && (
+              <button type="button" className={styles.secondaryButton} onClick={openAddForm}>
+                Add Supplier
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className={styles.tableWrap} role="region" aria-label="Supplier records">
+            <table className={styles.table} role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Supplier</th>
+                  <th scope="col" role="columnheader" className={styles.contactColumn}>Contact</th>
+                  <th scope="col" role="columnheader" className={styles.gstinColumn}>GSTIN</th>
+                  <th scope="col" role="columnheader" className={styles.creditColumn}>Credit Terms</th>
+                  <th scope="col" role="columnheader" className={`${styles.balanceColumn} ${styles.number}`}>Outstanding Balance</th>
+                  <th scope="col" role="columnheader" className={styles.statusColumn}>Status</th>
+                  <th scope="col" role="columnheader" className={styles.actions}>Actions</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {filteredSuppliers.map((supplier) => {
+                  const outstanding = outstandingMap[supplier._id];
+                  const active = supplier.isActive !== false;
+
+                  return (
+                    <tr key={supplier._id} role="row">
+                      <td role="cell" className={styles.identity}>
+                        <div className={styles.supplier}>
+                          <span className={styles.avatar} aria-hidden="true">
+                            {supplier.name.charAt(0).toUpperCase()}
+                          </span>
+                          <div className={styles.cellStack}>
+                            <strong>{supplier.name}</strong>
+                            <span className={styles.muted}>{supplier.email || supplier.phone}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">Contact</span>
+                        <div className={styles.cellStack}>
+                          <span>{supplier.phone}</span>
+                          {supplier.whatsappNumber && (
+                            <span className={styles.muted}>WhatsApp: {supplier.whatsappNumber}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">GSTIN</span>
+                        {supplier.gstNumber || <span className={styles.muted}>Not registered</span>}
+                      </td>
+                      <td role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">Credit Terms</span>
+                        {supplier.creditDays || 0} days
+                      </td>
+                      <td role="cell" className={styles.number}>
+                        <span className={styles.mobileLabel} aria-hidden="true">Outstanding Balance</span>
+                        {Number.isFinite(outstanding) ? (
+                          <strong className={outstanding > 0 ? styles.outstanding : undefined}>
+                            {formatCurrency(outstanding)}
+                          </strong>
+                        ) : <span className={styles.muted}>Unavailable</span>}
+                      </td>
+                      <td role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">Status</span>
+                        <span className={styles.status} data-active={active}>
+                          {active ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                      <td role="cell" className={styles.actions}>
+                        <RowActionMenu
+                          label={`Actions for supplier ${supplier.name}`}
+                          actions={[
+                            { label: "View Supplier", onSelect: () => openSupplierDetails(supplier) },
+                            canWriteSupplier && { label: "Edit Supplier", onSelect: () => openEditForm(supplier) },
+                            canDeleteSupplier && {
+                              label: "Delete Supplier",
+                              destructive: true,
+                              onSelect: () => handleDelete(supplier),
+                            },
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
-
-        <section className="customers-stats-grid">
-          <div className="customers-stat-card">
-            <div className="customers-stat-label">TOTAL SUPPLIERS</div>
-            <div className="customers-stat-value">
-              {suppliersLoaded ? totalSuppliers : "Unavailable"}
-            </div>
-            <div className="customers-stat-meta">
-              Supplier records
-            </div>
-          </div>
-
-          <div className="customers-stat-card">
-            <div className="customers-stat-label">ACTIVE SUPPLIERS</div>
-            <div className="customers-stat-value">
-              {suppliersLoaded ? activeSuppliers : "Unavailable"}
-            </div>
-            <div className="customers-stat-meta">
-              Currently active
-            </div>
-          </div>
-
-          <div className="customers-stat-card">
-            <div className="customers-stat-label">GST REGISTERED</div>
-            <div className="customers-stat-value">
-              {suppliersLoaded ? gstRegistered : "Unavailable"}
-            </div>
-            <div className="customers-stat-meta">
-              Suppliers with GSTIN
-            </div>
-          </div>
-
-          <div className="customers-stat-card customers-stat-highlight">
-            <div className="customers-stat-label">
-              OUTSTANDING PAYABLE
-            </div>
-            <div className="customers-stat-value">
-              {balancesAvailable ? formatCurrency(totalOutstanding) : "Unavailable"}
-            </div>
-            <div className="customers-stat-meta">
-              Amount due to suppliers
-            </div>
-          </div>
-        </section>
-
-        <section className="customers-content-card">
-          <div className="customers-toolbar">
-            <div>
-              <h2>Supplier Directory</h2>
-              <p>
-                {filteredSuppliers.length} supplier
-                {filteredSuppliers.length !== 1 ? "s" : ""} shown
-              </p>
-            </div>
-
-            <div className="customers-search">
-              <span>⌕</span>
-              <input
-                type="search"
-                placeholder="Search suppliers..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="customers-empty-state">
-              <div className="customers-empty-icon">◌</div>
-              <h3>Loading suppliers...</h3>
-              <p>Please wait while supplier records are loaded.</p>
-            </div>
-          ) : filteredSuppliers.length === 0 ? (
-            <div className="customers-empty-state">
-              <div className="customers-empty-icon">◫</div>
-              <h3>
-                {search ? "No suppliers found" : "No suppliers yet"}
-              </h3>
-              <p>
-                {search
-                  ? "Try a different search term."
-                  : "Add your first supplier to start managing purchases."}
-              </p>
-
-              {!search && canWriteSupplier && (
-                <button
-                  type="button"
-                  className="customers-secondary-btn"
-                  onClick={openAddForm}
-                >
-                  Add Supplier
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="customers-table-wrap">
-              <table className="customers-table">
-                <thead>
-                  <tr>
-                    <th>SUPPLIER</th>
-                    <th>CONTACT</th>
-                    <th>GSTIN</th>
-                    <th>CREDIT</th>
-                    <th>OUTSTANDING</th>
-                    <th>STATUS</th>
-                    <th>ACTIONS</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {filteredSuppliers.map((supplier) => {
-                    const outstanding =
-                      outstandingMap[supplier._id];
-
-                    const active = supplier.isActive !== false;
-
-                    return (
-                      <tr key={supplier._id}>
-                        <td>
-                          <div className="customers-name-cell">
-                            <div className="customers-avatar">
-                              {supplier.name
-                                .charAt(0)
-                                .toUpperCase()}
-                            </div>
-
-                            <div>
-                              <strong>{supplier.name}</strong>
-                              <span>
-                                {supplier.email ||
-                                  supplier.phone}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td>
-                          <div className="customers-contact-cell">
-                            <span>
-                                <strong>Phone:</strong> {supplier.phone}
-                            </span>
-
-                            {supplier.whatsappNumber && (
-                                <span>
-                                    <strong>WhatsApp:</strong> {supplier.whatsappNumber}
-                                </span>
-                            )}
-                        </div>
-                        </td>
-
-                        <td>
-                          {supplier.gstNumber ? (
-                            <span className="customers-gstin">
-                              {supplier.gstNumber}
-                            </span>
-                          ) : (
-                            <span className="customers-muted">
-                              Not registered
-                            </span>
-                          )}
-                        </td>
-
-                        <td>
-                          <strong>
-                            {supplier.creditDays || 0} days
-                          </strong>
-                        </td>
-
-                        <td>
-                          <strong
-                            className={
-                              outstanding > 0
-                                ? "supplier-outstanding"
-                                : "supplier-paid"
-                            }
-                          >
-                            {Number.isFinite(outstanding) ? formatCurrency(outstanding) : "Unavailable"}
-                          </strong>
-                        </td>
-
-                        <td>
-                          <span
-                            className={`customers-status ${
-                              active
-                                ? "customers-status-active"
-                                : "customers-status-inactive"
-                            }`}
-                          >
-                            <span />
-                            {active ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-
-                        <td>
-                          <RecordActions name={supplier.name} actions={[
-                        { label: "View", run: () => openSupplierDetails(supplier) },
-                        canWriteSupplier && { label: "Edit", run: () => openEditForm(supplier) },
-                        canDeleteSupplier && { label: "Delete", run: () => handleDelete(supplier) },
-                      ]} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
+      </section>
 
       {showForm && (
-        <div className="customers-modal-backdrop">
-          <div className="customers-modal">
+        <div className={`customers-modal-backdrop ${styles.formBackdrop}`}>
+          <div className="customers-modal" role="dialog" aria-modal="true" aria-labelledby="supplier-form-title">
             <div className="customers-modal-header">
               <div>
                 <div className="customers-eyebrow">
@@ -610,7 +536,7 @@ export default function SuppliersPage() {
                     : "NEW SUPPLIER"}
                 </div>
 
-                <h2>
+                <h2 id="supplier-form-title">
                   {editingSupplier
                     ? "Edit Supplier"
                     : "Add Supplier"}
@@ -620,6 +546,7 @@ export default function SuppliersPage() {
               <button
                 type="button"
                 className="customers-modal-close"
+                aria-label="Close"
                 onClick={closeForm}
               >
                 ×
@@ -630,6 +557,7 @@ export default function SuppliersPage() {
               className="customers-form"
               onSubmit={handleSubmit}
             >
+              {error && <div className={`ib-error ${styles.formError}`} role="alert">{error}</div>}
               <div className="customers-form-grid">
                 <label>
                   Supplier Name *
@@ -750,7 +678,7 @@ export default function SuppliersPage() {
                   />
                 </label>
 
-                <label className="customers-checkbox customers-form-full">
+                <label className={`customers-form-full ${styles.checkbox}`}>
                   <input
                     type="checkbox"
                     checked={form.isActive}
@@ -765,10 +693,10 @@ export default function SuppliersPage() {
                 </label>
               </div>
 
-              <div className="customers-form-actions">
+              <div className={styles.dialogActions}>
                 <button
                   type="button"
-                  className="customers-secondary-btn"
+                  className={styles.secondaryButton}
                   onClick={closeForm}
                   disabled={saving}
                 >
@@ -777,7 +705,7 @@ export default function SuppliersPage() {
 
                 <button
                   type="submit"
-                  className="customers-primary-btn"
+                  className="ib-btn-primary"
                   disabled={saving}
                 >
                   {saving
@@ -793,20 +721,21 @@ export default function SuppliersPage() {
       )}
 
       {selectedSupplier && (
-        <div className="customers-modal-backdrop">
-          <div className="customers-modal customers-details-modal">
+        <div className="customers-modal-backdrop" inert={showForm}>
+          <div className="customers-modal customers-details-modal" role="dialog" aria-modal="true" aria-labelledby="supplier-detail-title">
             <div className="customers-modal-header">
               <div>
                 <div className="customers-eyebrow">
                   SUPPLIER DETAILS
                 </div>
 
-                <h2>{selectedSupplier.name}</h2>
+                <h2 id="supplier-detail-title">{selectedSupplier.name}</h2>
               </div>
 
               <button
                 type="button"
                 className="customers-modal-close"
+                aria-label="Close"
                 onClick={() => {
                   setSelectedSupplier(null);
                   setSelectedSummary(null);
@@ -817,7 +746,7 @@ export default function SuppliersPage() {
             </div>
 
             <div className="customers-details">
-              <div className="customers-detail-grid">
+              <div className={`customers-details-info ${styles.details}`}>
                 <div>
                   <span>Phone</span>
                   <strong>{selectedSupplier.phone}</strong>
@@ -863,7 +792,7 @@ export default function SuppliersPage() {
                   </strong>
                 </div>
 
-                <div className="customers-detail-full">
+                <div className="customers-details-address">
                   <span>Address</span>
                   <strong>
                     {selectedSupplier.address ||
@@ -872,7 +801,7 @@ export default function SuppliersPage() {
                 </div>
 
                 {selectedSupplier.notes && (
-                  <div className="customers-detail-full">
+                  <div className="customers-details-address">
                     <span>Notes</span>
                     <strong>{selectedSupplier.notes}</strong>
                   </div>
@@ -906,7 +835,7 @@ export default function SuppliersPage() {
 
                     <div>
                       <span>Total Paid</span>
-                      <strong className="supplier-paid">
+                      <strong>
                         {formatCurrency(
                           selectedSummary.totalPaid
                         )}
@@ -920,7 +849,7 @@ export default function SuppliersPage() {
 
                     <div>
                       <span>Outstanding</span>
-                      <strong className="supplier-outstanding">
+                      <strong className={styles.outstanding}>
                         {formatCurrency(
                           selectedSummary.totalOutstanding
                         )}
@@ -934,10 +863,10 @@ export default function SuppliersPage() {
                 )}
               </div>
 
-              <div className="customers-form-actions">
+              <div className={styles.dialogActions}>
                 <button
                   type="button"
-                  className="customers-secondary-btn"
+                  className={styles.secondaryButton}
                   onClick={() =>
                     openEditForm(selectedSupplier)
                   }
@@ -947,7 +876,7 @@ export default function SuppliersPage() {
 
                 <button
                   type="button"
-                  className="customers-primary-btn"
+                  className="ib-btn-primary"
                   onClick={() => {
                     setSelectedSupplier(null);
                     setSelectedSummary(null);

@@ -10,13 +10,13 @@
   overflow-wrap: anywhere;
 }
 
-.view {
-  white-space: nowrap;
-}
-
 .detail {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(620px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
   padding: 0;
   border: 1px solid var(--ib-line);
   border-radius: 14px;
