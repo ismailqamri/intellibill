@@ -1,4 +1,6 @@
 "use client";
+import RecordActions from "@/components/RecordActions";
+
 
 import { parseSupplierList } from "@/lib/supplierResponses";
 import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
@@ -581,44 +583,11 @@ export default function SuppliersPage() {
                         </td>
 
                         <td>
-                          <div className="customers-actions">
-                            <button
-                              type="button"
-                              className="customers-action-btn"
-                              title="View"
-                              onClick={() =>
-                                openSupplierDetails(supplier)
-                              }
-                            >
-                              View
-                            </button>
-
-                            {canWriteSupplier && (
-                              <button
-                                type="button"
-                                className="customers-action-btn"
-                                title="Edit"
-                                onClick={() =>
-                                  openEditForm(supplier)
-                                }
-                              >
-                                Edit
-                              </button>
-                            )}
-
-                            {canDeleteSupplier && (
-                              <button
-                                type="button"
-                                className="customers-action-btn customers-action-danger"
-                                title="Delete"
-                                onClick={() =>
-                                  handleDelete(supplier)
-                                }
-                              >
-                                Delete
-                              </button>
-                            )}
-                          </div>
+                          <RecordActions name={supplier.name} actions={[
+                        { label: "View", run: () => openSupplierDetails(supplier) },
+                        canWriteSupplier && { label: "Edit", run: () => openEditForm(supplier) },
+                        canDeleteSupplier && { label: "Delete", run: () => handleDelete(supplier) },
+                      ]} />
                         </td>
                       </tr>
                     );

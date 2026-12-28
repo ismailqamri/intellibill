@@ -1,4 +1,7 @@
 "use client";
+import DateField from "@/components/DateField";
+import RecordActions from "@/components/RecordActions";
+
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -95,8 +98,8 @@ export default function InvoiceHistory({ credit = false }: { credit?: boolean })
     <section className={styles.panel} aria-label="Invoice history">
       <div className={styles.filters}>
         <label className={styles.search}>Search invoices<input type="search" placeholder="Invoice number or customer name" value={filters.search} onChange={e => changeFilter("search", e.target.value)} /></label>
-        <label>From date<input type="date" value={filters.from} max={filters.to || undefined} onChange={e => changeFilter("from", e.target.value)} /></label>
-        <label>To date<input type="date" value={filters.to} min={filters.from || undefined} onChange={e => changeFilter("to", e.target.value)} /></label>
+        <label>From date<DateField label="from" value={filters.from} max={filters.to || undefined} onChange={value => changeFilter("from", value)} /></label>
+        <label>To date<DateField label="to" value={filters.to} min={filters.from || undefined} onChange={value => changeFilter("to", value)} /></label>
         <label>Payment status<select value={filters.status} onChange={e => changeFilter("status", e.target.value)}>{credit && <option value="OUTSTANDING">Outstanding</option>}<option value="">All statuses</option><option value="PAID">Paid</option><option value="PARTIAL">Partial</option><option value="PENDING">Pending</option><option value="SETTLED">Settled</option></select></label>
         <button onClick={() => { setFilters(defaults); setPage(1); }}>Clear filters</button>
       </div>
@@ -108,9 +111,11 @@ export default function InvoiceHistory({ credit = false }: { credit?: boolean })
             <td><Link href={`/invoices/${invoice._id}`}>{invoice.invoiceNumber || "—"}</Link></td><td>{customerName(invoice)}</td><td>{date(invoice.invoiceDate || invoice.createdAt)}</td><td>{date(invoice.dueDate)}</td><td>{money(invoice.grandTotal || 0)}</td><td><span className={styles.badge} data-status={invoice.paymentStatus}>{invoice.paymentStatus || "—"}</span>
               {canReceivePayment(invoice) && <small className={styles.balance}>Balance {money(invoice.balanceAmount ?? 0)}</small>}
             </td>
-            <td><div className={styles.actions}><Link href={`/invoices/${invoice._id}`}>View details</Link><button disabled={downloading !== null} onClick={() => void download(invoice._id)} aria-label={`Download GST PDF for invoice ${invoice.invoiceNumber}`}>{downloading === invoice._id ? "Downloading…" : "Download PDF"}</button>
-              {canReceivePayment(invoice) && <button onClick={() => setPaymentInvoice({ ...invoice, invoiceNumber: invoice.invoiceNumber || "", grandTotal: invoice.grandTotal || 0, paidAmount: invoice.paidAmount || 0, balanceAmount: invoice.balanceAmount || 0, paymentStatus: invoice.paymentStatus || "PENDING" })}>Record Payment</button>}
-            </div></td>
+            <td><RecordActions name={invoice.invoiceNumber || invoice._id} actions={[
+              { label: "View details", run: () => router.push("/invoices/" + invoice._id) },
+              { label: "Download PDF", run: () => download(invoice._id), disabled: downloading !== null },
+              canReceivePayment(invoice) && { label: "Record Payment", run: () => setPaymentInvoice({ ...invoice, invoiceNumber: invoice.invoiceNumber || "", grandTotal: invoice.grandTotal || 0, paidAmount: invoice.paidAmount || 0, balanceAmount: invoice.balanceAmount || 0, paymentStatus: invoice.paymentStatus || "PENDING" }) }
+            ]} /></td>
           </tr>)}</tbody></table>
       </div>
       {!loading && filtered.length > 0 && <nav className={styles.pagination} aria-label="Invoice pagination"><span>Page {currentPage} of {pages}</span><button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button><button disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Next</button></nav>}

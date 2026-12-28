@@ -1,4 +1,7 @@
 "use client";
+import DateField from "@/components/DateField";
+import { Button } from "@/components/ui/button";
+
 
 import Link from "next/link";
 
@@ -36,11 +39,15 @@ type PurchaseSummary = {
   balanceAmount: number;
 };
 
-type PaymentStatus = {
-  PAID: number;
-  PARTIAL: number;
-  PENDING: number;
-};
+function pendingBills<T extends { _id: string; balanceAmount?: number; paymentStatus?: string; status?: string }>(rows: T[] = []) {
+  const seen = new Set<string>();
+  return rows.filter(row => {
+    if (seen.has(row._id) || !(Number(row.balanceAmount) > 0)) return false;
+    if (row.status === "CANCELLED" || ["PAID", "SETTLED", "CANCELLED"].includes(row.paymentStatus || "")) return false;
+    seen.add(row._id);
+    return true;
+  });
+}
 
 type Customer = {
   name?: string;
@@ -141,16 +148,12 @@ export default function ReportsPage() {
   const [salesSummary, setSalesSummary] =
     useState<SalesSummary | null>(null);
 
-  const [salesStatus, setSalesStatus] =
-    useState<PaymentStatus | null>(null);
 
   const [invoices, setInvoices] = useState<Invoice[]>([]);
 
   const [purchaseSummary, setPurchaseSummary] =
     useState<PurchaseSummary | null>(null);
 
-  const [purchaseStatus, setPurchaseStatus] =
-    useState<PaymentStatus | null>(null);
 
   const [purchases, setPurchases] = useState<Purchase[]>([]);
 
@@ -220,12 +223,10 @@ export default function ReportsPage() {
       }
 
       setSalesSummary(salesData.summary);
-      setSalesStatus(salesData.paymentStatus);
-      setInvoices(salesData.invoices || []);
+      setInvoices(pendingBills<Invoice>(salesData.invoices));
 
       setPurchaseSummary(purchasesData.summary);
-      setPurchaseStatus(purchasesData.paymentStatus);
-      setPurchases(purchasesData.purchases || []);
+      setPurchases(pendingBills<Purchase>(purchasesData.purchases));
 
       setGstReport({
         sales: gstData.sales,
@@ -245,7 +246,8 @@ export default function ReportsPage() {
   }, [queryString]);
 
   useEffect(() => {
-    fetchReports();
+    const timer = window.setTimeout(fetchReports, 150);
+    return () => window.clearTimeout(timer);
   }, [fetchReports]);
 
   const handleReset = () => {
@@ -253,7 +255,6 @@ export default function ReportsPage() {
     setTo("");
   };
 
-  const netGST = Number(gstReport?.netGST?.totalTax || 0);
 
   return (
     <main className="reports-page">
@@ -305,38 +306,30 @@ export default function ReportsPage() {
         <div className="reports-filters">
           <label>
             <span>From</span>
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
+            <DateField label="From" value={from} max={to} onChange={setFrom} />
           </label>
 
           <label>
             <span>To</span>
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
+            <DateField label="To" value={to} min={from} onChange={setTo} />
           </label>
 
-          <button
+          <Button variant="default"
             type="button"
             className="reports-apply-btn"
             onClick={fetchReports}
             disabled={loading}
           >
             Apply Filter
-          </button>
+          </Button>
 
-          <button
+          <Button variant="outline"
             type="button"
             className="reports-reset-btn"
             onClick={handleReset}
           >
             Reset
-          </button>
+          </Button>
         </div>
       </section>
 
@@ -346,69 +339,6 @@ export default function ReportsPage() {
           <span>{error}</span>
         </div>
       )}
-
-      <section className="reports-kpi-grid">
-        <div className="reports-kpi-card">
-          <div className="reports-kpi-icon">
-            <TrendingUp size={19} />
-          </div>
-
-          <div>
-            <span>Sales</span>
-            <strong>
-              {formatCurrency(salesSummary?.grandTotal)}
-            </strong>
-            <small>
-              {salesSummary?.invoiceCount || 0} invoices
-            </small>
-          </div>
-        </div>
-
-        <div className="reports-kpi-card">
-          <div className="reports-kpi-icon">
-            <Receipt size={19} />
-          </div>
-
-          <div>
-            <span>Purchases</span>
-            <strong>
-              {formatCurrency(purchaseSummary?.grandTotal)}
-            </strong>
-            <small>
-              {purchaseSummary?.purchaseCount || 0} purchases
-            </small>
-          </div>
-        </div>
-
-        <div className="reports-kpi-card">
-          <div className="reports-kpi-icon">
-            <IndianRupee size={19} />
-          </div>
-
-          <div>
-            <span>Net GST</span>
-            <strong>{formatCurrency(netGST)}</strong>
-            <small>Output GST − Input GST</small>
-          </div>
-        </div>
-
-        <div className="reports-kpi-card">
-          <div className="reports-kpi-icon">
-            <FileText size={19} />
-          </div>
-
-          <div>
-            <span>Outstanding</span>
-            <strong>
-              {formatCurrency(
-                (salesSummary?.balanceAmount || 0) +
-                  (purchaseSummary?.balanceAmount || 0)
-              )}
-            </strong>
-            <small>Sales + purchase balances</small>
-          </div>
-        </div>
-      </section>
 
       <div className="reports-tabs">
         <button
@@ -457,9 +387,7 @@ export default function ReportsPage() {
                   </p>
                 </div>
 
-                <span className="reports-record-count">
-                  {invoices.length} records
-                </span>
+
               </div>
 
               <div className="reports-summary-grid">
@@ -499,11 +427,10 @@ export default function ReportsPage() {
                 />
               </div>
 
-              <PaymentStatusCards status={salesStatus} />
 
               <div className="reports-table-card">
                 <div className="reports-table-heading">
-                  <h3>Invoices</h3>
+                  <h3>Pending bills</h3>
                   <span>{invoices.length} invoices</span>
                 </div>
 
@@ -525,7 +452,7 @@ export default function ReportsPage() {
                       {invoices.length === 0 ? (
                         <tr>
                           <td colSpan={7}>
-                            <EmptyState text="No invoices found for this period." />
+                            <EmptyState text="No pending bills for this period." />
                           </td>
                         </tr>
                       ) : (
@@ -595,9 +522,7 @@ export default function ReportsPage() {
                   </p>
                 </div>
 
-                <span className="reports-record-count">
-                  {purchases.length} records
-                </span>
+
               </div>
 
               <div className="reports-summary-grid">
@@ -645,11 +570,10 @@ export default function ReportsPage() {
                 />
               </div>
 
-              <PaymentStatusCards status={purchaseStatus} />
 
               <div className="reports-table-card">
                 <div className="reports-table-heading">
-                  <h3>Purchases</h3>
+                  <h3>Pending bills</h3>
                   <span>{purchases.length} purchases</span>
                 </div>
 
@@ -671,7 +595,7 @@ export default function ReportsPage() {
                       {purchases.length === 0 ? (
                         <tr>
                           <td colSpan={7}>
-                            <EmptyState text="No purchases found for this period." />
+                            <EmptyState text="No pending bills for this period." />
                           </td>
                         </tr>
                       ) : (
@@ -837,34 +761,6 @@ function SummaryCard({
     >
       <span>{label}</span>
       <strong>{value}</strong>
-    </div>
-  );
-}
-
-function PaymentStatusCards({
-  status,
-}: {
-  status: PaymentStatus | null;
-}) {
-  return (
-    <div className="reports-payment-grid">
-      <div className="reports-payment-card reports-payment-paid">
-        <span>PAID</span>
-        <strong>{status?.PAID || 0}</strong>
-        <small>Fully settled</small>
-      </div>
-
-      <div className="reports-payment-card reports-payment-partial">
-        <span>PARTIAL</span>
-        <strong>{status?.PARTIAL || 0}</strong>
-        <small>Partially paid</small>
-      </div>
-
-      <div className="reports-payment-card reports-payment-pending">
-        <span>PENDING</span>
-        <strong>{status?.PENDING || 0}</strong>
-        <small>Payment pending</small>
-      </div>
     </div>
   );
 }

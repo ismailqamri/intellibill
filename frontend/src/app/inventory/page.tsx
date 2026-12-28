@@ -1,6 +1,11 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import RecordActions from "@/components/RecordActions";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { purchaseUnits } from "@/lib/purchaseMath.mjs";
 import { useHasPermission } from "@/lib/usePermission";
@@ -58,14 +63,14 @@ function formatCurrency(value: number) {
   }).format(Number(value) || 0);
 }
 
-function getProducts(data: any): Product[] {
+function getProducts(data: Product[] | { products?: Product[]; data?: Product[] }): Product[] {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data.products)) return data.products;
   if (Array.isArray(data.data)) return data.data;
   return [];
 }
 
-function getProduct(data: any): Product | null {
+function getProduct(data: Product & { product?: Product; data?: Product }): Product | null {
   return data?.product || data?.data || (data?._id ? data : null);
 }
 
@@ -90,7 +95,7 @@ export default function InventoryPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function loadProducts() {
+  const loadProducts = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -123,11 +128,12 @@ export default function InventoryPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [router]);
 
   useEffect(() => {
-    loadProducts();
-  }, []);
+    const timer = window.setTimeout(loadProducts, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadProducts]);
 
   const categories = useMemo(() => {
     return [
@@ -232,6 +238,7 @@ export default function InventoryPage() {
 
   function closeForm() {
     if (saving) return;
+    setError("");
     setShowForm(false);
     setEditingProduct(null);
     setForm(emptyForm);
@@ -455,7 +462,7 @@ export default function InventoryPage() {
         </div>
 
         {message && <div className="inventory-message">{message}</div>}
-        {error && <div className="inventory-error">{error}</div>}
+        {error && !showForm && <div className="inventory-error">{error}</div>}
 
         <section className="inventory-stats">
           <article className="inventory-stat-card">
@@ -499,32 +506,20 @@ export default function InventoryPage() {
           </article>
         </section>
 
-        {showForm && (
-          <section className="inventory-form-card">
-            <div className="inventory-form-heading">
-              <div>
-                <h2>{editingProduct ? "Edit Product" : "Add Product"}</h2>
-                <p>
-                  MRP is treated as the customer-facing price including GST.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="inventory-close-button"
-                onClick={closeForm}
-              >
-                ×
-              </button>
-            </div>
-
+        <Dialog open={showForm} onOpenChange={open => { if (!open) closeForm(); }}>
+          <DialogContent className="ib-product-modal" showCloseButton={!saving}>
+            <DialogHeader>
+              <DialogTitle>{editingProduct ? "Edit Product" : "Add Product"}</DialogTitle>
+              <DialogDescription>MRP is the customer-facing price including GST.</DialogDescription>
+            </DialogHeader>
+            {error && <div role="alert" className="inventory-error">{error}</div>}
             <form
               className="inventory-form-grid"
               onSubmit={saveProduct}
             >
               <label>
                 Product Name *
-                <input
+                <Input
                   value={form.name}
                   onChange={(event) =>
                     setForm({ ...form, name: event.target.value })
@@ -536,7 +531,7 @@ export default function InventoryPage() {
 
               <label>
                 Category *
-                <input
+                <Input
                   value={form.category}
                   onChange={(event) =>
                     setForm({ ...form, category: event.target.value })
@@ -548,7 +543,7 @@ export default function InventoryPage() {
 
               <label>
                 MRP (Including GST) *
-                <input
+                <Input
                   type="number"
                   min="0"
                   step="0.01"
@@ -563,7 +558,7 @@ export default function InventoryPage() {
 
               <label>
                 Stock Quantity *
-                <input
+                <Input
                   type="number"
                   min="0"
                   step="any"
@@ -577,7 +572,7 @@ export default function InventoryPage() {
 
               <label>
                 Stock unit
-                <input
+                <Input
                   value={form.unit}
                   onChange={(event) =>
                     setForm({ ...form, unit: event.target.value })
@@ -588,18 +583,18 @@ export default function InventoryPage() {
 
               <label>
                 Default Purchase Unit
-                <input value={form.purchaseUnit} placeholder="Optional, e.g. Packet"
+                <Input value={form.purchaseUnit} placeholder="Optional, e.g. Packet"
                   onChange={event => setForm({ ...form, purchaseUnit: event.target.value })} />
               </label>
               <label>
                 Inventory Units per Purchase Unit
-                <input type="number" min="0" step="any" value={form.purchaseConversionFactor} placeholder="Optional"
+                <Input type="number" min="0" step="any" value={form.purchaseConversionFactor} placeholder="Optional"
                   onChange={event => setForm({ ...form, purchaseConversionFactor: event.target.value })} />
               </label>
 
               <label>
                 Reorder Level
-                <input
+                <Input
                   type="number"
                   min="0"
                   step="1"
@@ -631,7 +626,7 @@ export default function InventoryPage() {
 
               <label>
                 HSN Code
-                <input
+                <Input
                   value={form.hsnCode}
                   onChange={(event) =>
                     setForm({ ...form, hsnCode: event.target.value })
@@ -641,18 +636,18 @@ export default function InventoryPage() {
               </label>
 
               <div className="inventory-form-actions">
-                <button
+                <Button
                   type="button"
-                  className="inventory-secondary-button"
+                  variant="outline"
                   onClick={closeForm}
                   disabled={saving}
                 >
                   Cancel
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="submit"
-                  className="inventory-primary-button"
+
                   disabled={saving}
                 >
                   {saving
@@ -660,11 +655,11 @@ export default function InventoryPage() {
                     : editingProduct
                       ? "Update Product"
                       : "Save Product"}
-                </button>
+                </Button>
               </div>
             </form>
-          </section>
-        )}
+          </DialogContent>
+        </Dialog>
 
         <section className="inventory-table-card">
           <div className="inventory-table-heading">
@@ -789,30 +784,10 @@ export default function InventoryPage() {
 
                         {(canWriteInventory || canDeleteInventory) && (
                           <td>
-                            <div className="inventory-actions">
-                              {canWriteInventory && (
-                                <button
-                                  type="button"
-                                  className="inventory-edit-button"
-                                  onClick={() => openEditForm(product)}
-                                >
-                                  Edit
-                                </button>
-                              )}
-
-                              {canDeleteInventory && (
-                                <button
-                                  type="button"
-                                  className="inventory-delete-button"
-                                  onClick={() => deleteProduct(product)}
-                                  disabled={deletingId === product._id}
-                                >
-                                  {deletingId === product._id
-                                    ? "..."
-                                    : "Delete"}
-                                </button>
-                              )}
-                            </div>
+                            <RecordActions name={product.name} actions={[
+                        canWriteInventory && { label: "Edit", run: () => openEditForm(product) },
+                        canDeleteInventory && { label: "Delete", run: () => deleteProduct(product), disabled: deletingId === product._id },
+                      ]} />
                           </td>
                         )}
                       </tr>

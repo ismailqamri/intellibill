@@ -1,3 +1,4 @@
+import DateField from "@/components/DateField";
 type InvoiceMetaProps = {
   invoiceNumber: string;
   invoiceDate: string;
@@ -48,11 +49,7 @@ export default function InvoiceMeta({
 
       <label className="due-date-control">
         Due date
-        <input
-          type="date"
-          value={dueDate}
-          onChange={(event) => onDueDateChange(event.target.value)}
-        />
+        <DateField label="Due date" value={dueDate} onChange={onDueDateChange} />
       </label>
 
       <div className="due-presets" aria-label="Due date presets">

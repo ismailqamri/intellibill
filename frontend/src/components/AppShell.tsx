@@ -1,4 +1,6 @@
 "use client";
+import BackControl from "@/components/BackControl";
+
 
 /* eslint-disable react-hooks/set-state-in-effect */
 
@@ -531,6 +533,8 @@ export default function AppShell({
             <button
               key={item.path}
               type="button"
+              aria-label={item.label}
+              title={item.label}
               data-label={item.label}
               className={`ib-nav-link ${
                 active?.path === item.path ? "active" : ""
@@ -598,6 +602,7 @@ export default function AppShell({
             </button>
           </div>
 
+          {pathname !== "/" && <BackControl path={pathname} />}
           <div className="ib-heading">
             <div className="ib-crumb">
               Workspace / {active?.label || "Dashboard"}

@@ -1,4 +1,6 @@
 "use client";
+import DateField from "@/components/DateField";
+
 import { useState } from "react";
 import { FileText, RefreshCw } from "lucide-react";
 import {
@@ -42,22 +44,23 @@ function Filters({
   value: Period;
   apply: (v: Period) => void;
 }) {
+  const [from,setFrom] = useState(value.from);
+  const [to,setTo] = useState(value.to);
   return (
     <form
       className={s.filters}
       onSubmit={(e) => {
         e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        apply({ from: String(f.get("from")), to: String(f.get("to")) });
+        apply({ from, to });
       }}
     >
       <label>
         From
-        <input required type="date" name="from" defaultValue={value.from} />
+        <DateField required label="From" value={from} max={to} onChange={setFrom} />
       </label>
       <label>
         To
-        <input required type="date" name="to" defaultValue={value.to} />
+        <DateField required label="To" value={to} min={from} onChange={setTo} />
       </label>
       <button>
         <RefreshCw size={15} /> Apply dates

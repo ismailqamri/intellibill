@@ -1808,3 +1808,57 @@
     padding: 16px;
   }
 }
+/* Keep the workspace controls in view as long tables scroll. */
+.ib-sidebar {
+  height: 100dvh;
+  align-self: flex-start;
+  padding-block: clamp(8px, 1.6vh, 18px);
+}
+@media (min-width: 901px) {
+  .ib-sidebar { position: sticky; top: 0; }
+}
+.ib-nav { flex: 1; min-height: 0; gap: 1px; margin: 0 0 8px; }
+.ib-sidebar .ib-nav-link { flex: 1 1 40px; max-height: 42px; min-height: 0; padding-block: 0; font-size: 13px; }
+.ib-sidebar-foot { position: static; flex: none; gap: 4px; }
+.ib-topbar { background: var(--ib-surface); gap: 12px; }
+.ib-back, .ib-app button.ib-date, button.ib-more {
+  background: var(--ib-surface);
+  border: 1px solid var(--ib-line);
+  color: var(--ib-ink);
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ib-app button.ib-date { width: 100%; min-height: 40px; justify-content: flex-start; padding: 0 12px; }
+.ib-app button.ib-more { width: 34px; height: 32px; min-width: 0; padding: 0; box-shadow: none; }
+.ib-app :is(.ib-more,.ib-date,.ib-back):hover { background: var(--ib-bg); border-color: var(--ib-ink-soft); }
+[data-radix-popper-content-wrapper] { z-index: 11000 !important; }
+[data-slot="dropdown-menu-item"], [data-slot="button"]:enabled { cursor: pointer; }
+[data-slot="dialog-overlay"] { z-index: 2000; }
+.ib-product-modal {
+  z-index: 2001;
+  width: min(840px,94vw);
+  max-width: 94vw;
+  max-height: 90dvh;
+  overflow: auto;
+  color: var(--ib-ink);
+}
+.ib-product-modal .inventory-form-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); }
+.ib-product-modal label { color: var(--ib-ink-soft); font-weight: 500; }
+.ib-product-modal :is(input,select) { color: var(--ib-ink); background: var(--ib-surface); border-color: var(--ib-line); font-weight: 400; }
+.ib-product-modal .inventory-form-actions { grid-column: 1/-1; }
+@media (max-width: 650px) {
+  .ib-back span { display: none; }
+  .ib-topbar { gap: 6px; padding-inline: 10px; }
+  .ib-heading { min-width: 0; }
+  .ib-page-title { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+}
+@media (max-height: 580px) {
+  .ib-sidebar { width: 230px; }
+  .ib-nav { display: grid; grid-template-columns: repeat(2,1fr); grid-auto-rows: minmax(0,1fr); }
+  .ib-sidebar .ib-nav-link { gap: 4px; padding-inline: 4px; font-size: 11px; line-height: 1.1; }
+  .ib-brand { padding-block: 0 4px; }
+  .ib-sidebar-foot { flex-direction: row; }
+  .ib-sidebar-collapsed .ib-sidebar-foot { flex-direction: column; }
+}

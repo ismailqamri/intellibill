@@ -1,8 +1,9 @@
 "use client";
+import DateField from "@/components/DateField";
+
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  CalendarDays,
   FileText,
   Package,
   Plus,
@@ -1765,27 +1766,7 @@ export default function PurchasesPage() {
                       Purchase Date *
                     </span>
 
-                    <div className="purchases-input-icon">
-
-                      <CalendarDays
-                        size={16}
-                      />
-
-                      <input
-                        type="date"
-                        value={
-                          purchaseDate
-                        }
-                        onChange={(
-                          event
-                        ) =>
-                          setPurchaseDate(
-                            event.target.value
-                          )
-                        }
-                      />
-
-                    </div>
+                    <DateField required label="Purchase date" value={purchaseDate} onChange={setPurchaseDate} />
 
                   </label>
 
@@ -1797,27 +1778,7 @@ export default function PurchasesPage() {
                       Due Date
                     </span>
 
-                    <div className="purchases-input-icon">
-
-                      <CalendarDays
-                        size={16}
-                      />
-
-                      <input
-                        type="date"
-                        value={
-                          dueDate
-                        }
-                        onChange={(
-                          event
-                        ) =>
-                          setDueDate(
-                            event.target.value
-                          )
-                        }
-                      />
-
-                    </div>
+                    <DateField label="Due date" value={dueDate} onChange={setDueDate} />
 
                   </label>
 

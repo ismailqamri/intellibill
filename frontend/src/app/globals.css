@@ -1,5 +1,25 @@
 
 @import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --color-background: var(--ib-surface);
+  --color-foreground: var(--ib-ink);
+  --color-popover: var(--ib-surface);
+  --color-popover-foreground: var(--ib-ink);
+  --color-primary: var(--ib-primary);
+  --color-primary-foreground: var(--ib-primary-ink);
+  --color-secondary: var(--ib-bg);
+  --color-secondary-foreground: var(--ib-ink);
+  --color-muted: var(--ib-bg);
+  --color-muted-foreground: var(--ib-ink-soft);
+  --color-accent: var(--ib-bg);
+  --color-accent-foreground: var(--ib-ink);
+  --color-destructive: var(--ib-bad);
+  --color-input: var(--ib-line);
+  --color-border: var(--ib-line);
+  --color-ring: var(--ib-primary);
+}
 
 .login-page {
   min-height: 100svh;

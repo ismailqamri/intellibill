@@ -1,4 +1,6 @@
 "use client";
+import DateField from "@/components/DateField";
+
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import AddExpenseModal from "@/components/expenses/AddExpenseModal";
@@ -122,10 +124,10 @@ export default function ExpensesPage() {
               <input type="search" value={filters.search} onChange={event => setFilter("search", event.target.value)} />
             </label>
             <label>From date
-              <input type="date" value={filters.from} max={filters.to || undefined} onChange={event => setFilter("from", event.target.value)} />
+              <DateField label="from" value={filters.from} max={filters.to || undefined} onChange={value => setFilter("from", value)} />
             </label>
             <label>To date
-              <input type="date" value={filters.to} min={filters.from || undefined} onChange={event => setFilter("to", event.target.value)} />
+              <DateField label="to" value={filters.to} min={filters.from || undefined} onChange={value => setFilter("to", value)} />
             </label>
             <label><span id="expense-category-label">Category</span>
               <select aria-labelledby="expense-category-label" value={filters.category} onChange={event => setFilter("category", event.target.value)}>

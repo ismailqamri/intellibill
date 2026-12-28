@@ -1,4 +1,6 @@
 "use client";
+import RecordActions from "@/components/RecordActions";
+
 
 import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
 import { useHasPermission } from "@/lib/usePermission";
@@ -579,33 +581,11 @@ export default function CustomersPage() {
                     <td>{formatDate(customer.createdAt)}</td>
 
                     <td>
-                      <div className="customers-actions">
-                        <button
-                          title="View customer"
-                          onClick={() =>
-                            openCustomerDetails(customer)
-                          }
-                        >
-                          View
-                        </button>
-
-                        <button
-                          title="Edit customer"
-                          onClick={() => openEditForm(customer)}
-                        >
-                          Edit
-                        </button>
-
-                        {canDeleteCustomer && (
-                          <button
-                            className="customers-delete-btn"
-                            title="Delete customer"
-                            onClick={() => handleDelete(customer)}
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
+                      <RecordActions name={customer.name} actions={[
+                        { label: "View", run: () => openCustomerDetails(customer) },
+                        { label: "Edit", run: () => openEditForm(customer) },
+                        canDeleteCustomer && { label: "Delete", run: () => handleDelete(customer) },
+                      ]} />
                     </td>
                   </tr>
                 ))

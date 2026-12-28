@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/DateField";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { publishPurchasePayment } from "@/lib/purchasePaymentRefresh";
 import { purchaseSettlementPreview } from "@/lib/purchaseSettlementPreview";
@@ -115,7 +116,7 @@ export default function PurchasePayments({ purchase, onClose, onRecorded }: { pu
             </label>
           </div>
           <label>{fullSettlement ? "Agreed settlement amount (actual payment)" : "Payment amount"}<input autoFocus type="number" min="0.01" step="0.01" max={pending ? undefined : bill.balanceAmount} required value={input.amount} onChange={e => change("amount", e.target.value)} /></label>
-          <label>Payment date<input type="date" required value={input.paidAt} onChange={e => change("paidAt", e.target.value)} /></label>
+          <label>Payment date<DateField required label="Payment date" value={input.paidAt} onChange={value=>change("paidAt",value)} /></label>
           <label>Payment method<select value={input.method} onChange={e => change("method", e.target.value)}><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank Transfer</option><option value="cheque">Cheque</option></select></label>
           <label>Transaction reference (optional)<input maxLength={200} value={input.reference} onChange={e => change("reference", e.target.value)} /></label>
           {fullSettlement && <>

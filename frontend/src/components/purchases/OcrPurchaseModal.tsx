@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/DateField";
 import { purchaseTotals, purchaseMoneyInput, purchaseLineAmounts } from "@/lib/purchaseMath.mjs";
 import React, { useState, useRef, useEffect } from "react";
 import {
@@ -1087,22 +1088,14 @@ export default function OcrPurchaseModal({
                       {!purchaseDate && (
                         <span className="ocr-needs-review">Needs review</span>
                       )}
-                      <input
-                        type="date"
-                        value={purchaseDate}
-                        onChange={(e) => setPurchaseDate(e.target.value)}
-                      />
+                      <DateField label="Purchase date" value={purchaseDate} onChange={setPurchaseDate} />
                     </label>
                   </div>
 
                   <div>
                     <label className="ocr-field-label">
                       <span>Due Date</span>
-                      <input
-                        type="date"
-                        value={dueDate}
-                        onChange={(e) => setDueDate(e.target.value)}
-                      />
+                      <DateField label="Due date" value={dueDate} onChange={setDueDate} />
                     </label>
                   </div>
 
