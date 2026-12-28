@@ -1,13 +1,13 @@
 "use client";
 import DateField from "@/components/DateField";
-import { Button } from "@/components/ui/button";
-
-
+import directory from "@/components/directory.module.css";
+import { FinanceCell, MetricCard } from "@/components/FinancialDisplay";
+import styles from "@/components/financial.module.css";
+import reportStyles from "./reports.module.css";
 import Link from "next/link";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  BarChart3,
   CalendarDays,
   FileText,
   IndianRupee,
@@ -129,13 +129,13 @@ function formatDate(value?: string) {
 function statusClass(status?: string) {
   switch (status) {
     case "PAID":
-      return "reports-status reports-status-paid";
+      return `${styles.badge} ${styles.good}`;
     case "PARTIAL":
-      return "reports-status reports-status-partial";
+      return `${styles.badge} ${styles.warn}`;
     case "PENDING":
-      return "reports-status reports-status-pending";
+      return `${styles.badge} ${styles.bad}`;
     default:
-      return "reports-status";
+      return styles.badge;
   }
 }
 
@@ -257,53 +257,35 @@ export default function ReportsPage() {
 
 
   return (
-    <main className="reports-page">
-      <div className="reports-header">
+    <main className={directory.page}>
+      <header className="ib-hero">
         <div>
-          <div className="reports-eyebrow">
-            <BarChart3 size={15} />
-            Business Intelligence
-          </div>
-
+          <div className="ib-hello">BUSINESS INTELLIGENCE</div>
           <h1>Reports</h1>
-
-          <p>
-            Review sales, purchases and GST performance across your
-            business.
-          </p>
+          <p>Review sales, purchases, and GST performance across your business.</p>
         </div>
 
-        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-          <Link
-            href="/sales-prediction"
-            className="reports-refresh-btn"
-            style={{ textDecoration: "none" }}
-          >
-            <TrendingUp size={16} />
+        <div className={styles.controls}>
+          <Link href="/sales-prediction" className="ib-btn-primary">
+            <TrendingUp size={16} aria-hidden="true" />
             Sales Prediction
           </Link>
-          <button
-            type="button"
-            className="reports-refresh-btn"
-            onClick={fetchReports}
-            disabled={loading}
-          >
-            <RefreshCw
-              size={16}
-              className={loading ? "reports-spin" : ""}
-            />
+          <button type="button" className={styles.button} onClick={fetchReports} disabled={loading}>
+            <RefreshCw size={16} aria-hidden="true" className={loading ? reportStyles.spin : undefined} />
             Refresh
           </button>
         </div>
-      </div>
+      </header>
 
-      <section className="reports-filter-card">
-        <div className="reports-filter-title">
-          <CalendarDays size={17} />
-          Report Period
+      <section className={`ib-card ${directory.directory} ${styles.section}`} aria-labelledby="report-period">
+        <div className={`ib-card-head ${styles.heading}`}>
+          <h2 id="report-period" className={reportStyles.periodTitle}>
+            <CalendarDays size={16} aria-hidden="true" />
+            Report Period
+          </h2>
         </div>
 
-        <div className="reports-filters">
+        <div className={`${styles.filters} ${reportStyles.periodFilters}`}>
           <label>
             <span>From</span>
             <DateField label="From" value={from} max={to} onChange={setFrom} />
@@ -314,71 +296,71 @@ export default function ReportsPage() {
             <DateField label="To" value={to} min={from} onChange={setTo} />
           </label>
 
-          <Button variant="default"
+          <button
             type="button"
-            className="reports-apply-btn"
+            className="ib-btn-primary"
             onClick={fetchReports}
             disabled={loading}
           >
             Apply Filter
-          </Button>
+          </button>
 
-          <Button variant="outline"
+          <button
             type="button"
-            className="reports-reset-btn"
+            className={styles.button}
             onClick={handleReset}
           >
             Reset
-          </Button>
+          </button>
         </div>
       </section>
 
       {error && (
-        <div className="reports-error">
+        <div className="ib-error" role="alert">
           <strong>Unable to load reports.</strong>
-          <span>{error}</span>
+          <p>{error}</p>
         </div>
       )}
 
-      <div className="reports-tabs">
+      <div className={reportStyles.tabs} role="group" aria-label="Report type">
         <button
           type="button"
-          className={activeTab === "sales" ? "active" : ""}
+          aria-pressed={activeTab === "sales"}
           onClick={() => setActiveTab("sales")}
         >
-          <TrendingUp size={16} />
+          <TrendingUp size={16} aria-hidden="true" />
           Sales Report
         </button>
 
         <button
           type="button"
-          className={activeTab === "purchases" ? "active" : ""}
+          aria-pressed={activeTab === "purchases"}
           onClick={() => setActiveTab("purchases")}
         >
-          <Receipt size={16} />
+          <Receipt size={16} aria-hidden="true" />
           Purchase Report
         </button>
 
         <button
           type="button"
-          className={activeTab === "gst" ? "active" : ""}
+          aria-pressed={activeTab === "gst"}
           onClick={() => setActiveTab("gst")}
         >
-          <IndianRupee size={16} />
+          <IndianRupee size={16} aria-hidden="true" />
           GST Report
         </button>
       </div>
 
       {loading ? (
-        <section className="reports-loading">
-          <RefreshCw size={22} className="reports-spin" />
+        <section className={`ib-card ${directory.empty}`} role="status">
+          <RefreshCw size={22} className={reportStyles.spin} aria-hidden="true" />
           <span>Loading reports...</span>
         </section>
       ) : (
         <>
           {activeTab === "sales" && (
-            <section className="reports-section">
-              <div className="reports-section-heading">
+            <section className={styles.section}>
+              <div className={`ib-card-head ${styles.heading} ${reportStyles.sectionHeading}`}>
                 <div>
                   <h2>Sales Report</h2>
                   <p>
@@ -386,11 +368,9 @@ export default function ReportsPage() {
                     selected period.
                   </p>
                 </div>
-
-
               </div>
 
-              <div className="reports-summary-grid">
+              <div className={`ib-kpis ${directory.stats} ${styles.three}`}>
                 <SummaryCard
                   label="Invoices"
                   value={String(salesSummary?.invoiceCount || 0)}
@@ -427,72 +407,71 @@ export default function ReportsPage() {
                 />
               </div>
 
-
-              <div className="reports-table-card">
-                <div className="reports-table-heading">
-                  <h3>Pending bills</h3>
-                  <span>{invoices.length} invoices</span>
+              <div className={`ib-card ${directory.directory}`}>
+                <div className={`ib-card-head ${styles.heading}`}>
+                  <h3 id="pending-sales">Pending bills</h3>
+                  <p>{invoices.length} invoices</p>
                 </div>
 
-                <div className="reports-table-wrap">
-                  <table className="reports-table">
-                    <thead>
-                      <tr>
-                        <th>Invoice</th>
-                        <th>Date</th>
-                        <th>Customer</th>
-                        <th>Total</th>
-                        <th>Paid</th>
-                        <th>Balance</th>
-                        <th>Status</th>
+                <div className={directory.tableWrap}>
+                  <table className={`${directory.table} ${styles.table}`} role="table" aria-labelledby="pending-sales">
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th scope="col" role="columnheader">Invoice</th>
+                        <th scope="col" role="columnheader">Date</th>
+                        <th scope="col" role="columnheader" className={styles.wide}>Customer</th>
+                        <th scope="col" role="columnheader" className={directory.number}>Total</th>
+                        <th scope="col" role="columnheader" className={directory.number}>Paid</th>
+                        <th scope="col" role="columnheader" className={directory.number}>Balance</th>
+                        <th scope="col" role="columnheader">Status</th>
                       </tr>
                     </thead>
 
-                    <tbody>
+                    <tbody role="rowgroup">
                       {invoices.length === 0 ? (
-                        <tr>
-                          <td colSpan={7}>
+                        <tr role="row">
+                          <td colSpan={7} className={styles.message} role="cell">
                             <EmptyState text="No pending bills for this period." />
                           </td>
                         </tr>
                       ) : (
                         invoices.map((invoice) => (
-                          <tr key={invoice._id}>
-                            <td>
+                          <tr role="row" key={invoice._id}>
+                            <FinanceCell className={styles.fullCell}>
                               <strong>
-                                <Link href={`/invoices/${invoice._id}`}>{invoice.invoiceNumber || "—"}</Link>
+                                <Link className={styles.recordLink} href={`/invoices/${invoice._id}`}>{invoice.invoiceNumber || "—"}</Link>
                               </strong>
-                            </td>
+                            </FinanceCell>
 
-                            <td>{formatDate(invoice.invoiceDate)}</td>
+                            <FinanceCell label="Date">{formatDate(invoice.invoiceDate)}</FinanceCell>
 
-                            <td>
-                              <div className="reports-person">
+                            <FinanceCell label="Customer">
+                              <div className={directory.cellStack}>
                                 <strong>
                                   {invoice.customer?.name || "Walk-in"}
                                 </strong>
 
                                 {invoice.customer?.phone && (
-                                  <span>
+                                  <span className={directory.muted}>
                                     {invoice.customer.phone}
                                   </span>
                                 )}
                               </div>
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Total" numeric>
                               {formatCurrency(invoice.grandTotal)}
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Paid" numeric>
                               {formatCurrency(invoice.paidAmount)}
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Balance" numeric>
                               {formatCurrency(invoice.balanceAmount)}
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Status">
                               <span
                                 className={statusClass(
                                   invoice.paymentStatus
@@ -500,7 +479,7 @@ export default function ReportsPage() {
                               >
                                 {invoice.paymentStatus || "—"}
                               </span>
-                            </td>
+                            </FinanceCell>
                           </tr>
                         ))
                       )}
@@ -512,8 +491,8 @@ export default function ReportsPage() {
           )}
 
           {activeTab === "purchases" && (
-            <section className="reports-section">
-              <div className="reports-section-heading">
+            <section className={styles.section}>
+              <div className={`ib-card-head ${styles.heading} ${reportStyles.sectionHeading}`}>
                 <div>
                   <h2>Purchase Report</h2>
                   <p>
@@ -521,11 +500,9 @@ export default function ReportsPage() {
                     the selected period.
                   </p>
                 </div>
-
-
               </div>
 
-              <div className="reports-summary-grid">
+              <div className={`ib-kpis ${directory.stats} ${styles.three}`}>
                 <SummaryCard
                   label="Purchases"
                   value={String(
@@ -570,76 +547,75 @@ export default function ReportsPage() {
                 />
               </div>
 
-
-              <div className="reports-table-card">
-                <div className="reports-table-heading">
-                  <h3>Pending bills</h3>
-                  <span>{purchases.length} purchases</span>
+              <div className={`ib-card ${directory.directory}`}>
+                <div className={`ib-card-head ${styles.heading}`}>
+                  <h3 id="pending-purchases">Pending bills</h3>
+                  <p>{purchases.length} purchases</p>
                 </div>
 
-                <div className="reports-table-wrap">
-                  <table className="reports-table">
-                    <thead>
-                      <tr>
-                        <th>Bill Number</th>
-                        <th>Date</th>
-                        <th>Supplier</th>
-                        <th>Total</th>
-                        <th>Paid</th>
-                        <th>Balance</th>
-                        <th>Status</th>
+                <div className={directory.tableWrap}>
+                  <table className={`${directory.table} ${styles.table}`} role="table" aria-labelledby="pending-purchases">
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th scope="col" role="columnheader">Bill Number</th>
+                        <th scope="col" role="columnheader">Date</th>
+                        <th scope="col" role="columnheader" className={styles.wide}>Supplier</th>
+                        <th scope="col" role="columnheader" className={directory.number}>Total</th>
+                        <th scope="col" role="columnheader" className={directory.number}>Paid</th>
+                        <th scope="col" role="columnheader" className={directory.number}>Balance</th>
+                        <th scope="col" role="columnheader">Status</th>
                       </tr>
                     </thead>
 
-                    <tbody>
+                    <tbody role="rowgroup">
                       {purchases.length === 0 ? (
-                        <tr>
-                          <td colSpan={7}>
+                        <tr role="row">
+                          <td colSpan={7} className={styles.message} role="cell">
                             <EmptyState text="No pending bills for this period." />
                           </td>
                         </tr>
                       ) : (
                         purchases.map((purchase) => (
-                          <tr key={purchase._id}>
-                            <td>
+                          <tr role="row" key={purchase._id}>
+                            <FinanceCell className={styles.fullCell}>
                               <strong>
                                 {purchase.billNumber || "—"}
                               </strong>
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Date">
                               {formatDate(purchase.purchaseDate)}
-                            </td>
+                            </FinanceCell>
 
-                            <td>
-                              <div className="reports-person">
+                            <FinanceCell label="Supplier">
+                              <div className={directory.cellStack}>
                                 <strong>
                                   {purchase.supplier?.name || "—"}
                                 </strong>
 
                                 {purchase.supplier?.phone && (
-                                  <span>
+                                  <span className={directory.muted}>
                                     {purchase.supplier.phone}
                                   </span>
                                 )}
                               </div>
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Total" numeric>
                               {formatCurrency(purchase.grandTotal)}
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Paid" numeric>
                               {formatCurrency(purchase.paidAmount)}
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Balance" numeric>
                               {formatCurrency(
                                 purchase.balanceAmount
                               )}
-                            </td>
+                            </FinanceCell>
 
-                            <td>
+                            <FinanceCell label="Status">
                               <span
                                 className={statusClass(
                                   purchase.paymentStatus
@@ -647,7 +623,7 @@ export default function ReportsPage() {
                               >
                                 {purchase.paymentStatus || "—"}
                               </span>
-                            </td>
+                            </FinanceCell>
                           </tr>
                         ))
                       )}
@@ -659,8 +635,8 @@ export default function ReportsPage() {
           )}
 
           {activeTab === "gst" && gstReport && (
-            <section className="reports-section">
-              <div className="reports-section-heading">
+            <section className={styles.section}>
+              <div className={`ib-card-head ${styles.heading} ${reportStyles.sectionHeading}`}>
                 <div>
                   <h2>GST Report</h2>
                   <p>
@@ -670,7 +646,7 @@ export default function ReportsPage() {
                 </div>
               </div>
 
-              <div className="gst-report-grid">
+              <div className={reportStyles.gstGrid}>
                 <GSTColumn
                   title="Sales GST"
                   subtitle={`${gstReport.sales.invoiceCount || 0} invoices`}
@@ -683,15 +659,15 @@ export default function ReportsPage() {
                   data={gstReport.purchases}
                 />
 
-                <div className="gst-column gst-column-net">
-                  <div className="gst-column-header">
+                <div className={`ib-card ${reportStyles.gstColumn} ${styles.featured}`}>
+                  <div className={`ib-card-head ${styles.heading}`}>
                     <div>
                       <h3>Net GST</h3>
-                      <span>Output − Input</span>
+                      <p>Output − Input</p>
                     </div>
                   </div>
 
-                  <div className="gst-value-list">
+                  <div className={reportStyles.gstValues}>
                     <GSTRow
                       label="Taxable Amount"
                       value={formatCurrency(
@@ -732,7 +708,7 @@ export default function ReportsPage() {
               </div>
 
               {gstReport.note && (
-                <div className="reports-note">
+                <div className={`ib-card ${reportStyles.note}`}>
                   <strong>Note:</strong> {gstReport.note}
                 </div>
               )}
@@ -753,16 +729,7 @@ function SummaryCard({
   value: string;
   highlight?: boolean;
 }) {
-  return (
-    <div
-      className={`reports-summary-card ${
-        highlight ? "reports-summary-highlight" : ""
-      }`}
-    >
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
+  return <MetricCard label={label} value={value} icon={label === "Invoices" || label === "Purchases" ? Receipt : IndianRupee} featured={highlight} />;
 }
 
 function GSTColumn({
@@ -775,15 +742,15 @@ function GSTColumn({
   data: GSTBlock;
 }) {
   return (
-    <div className="gst-column">
-      <div className="gst-column-header">
+    <div className={`ib-card ${reportStyles.gstColumn}`}>
+      <div className={`ib-card-head ${styles.heading}`}>
         <div>
           <h3>{title}</h3>
-          <span>{subtitle}</span>
+          <p>{subtitle}</p>
         </div>
       </div>
 
-      <div className="gst-value-list">
+      <div className={reportStyles.gstValues}>
         <GSTRow
           label="Taxable Amount"
           value={formatCurrency(data.taxableAmount)}
@@ -830,7 +797,7 @@ function GSTRow({
   strong?: boolean;
 }) {
   return (
-    <div className={`gst-row ${strong ? "gst-row-strong" : ""}`}>
+    <div className={reportStyles.gstRow} data-total={strong || undefined}>
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
@@ -839,8 +806,8 @@ function GSTRow({
 
 function EmptyState({ text }: { text: string }) {
   return (
-    <div className="reports-empty">
-      <FileText size={25} />
+    <div className={reportStyles.empty}>
+      <FileText size={18} aria-hidden="true" />
       <span>{text}</span>
     </div>
   );

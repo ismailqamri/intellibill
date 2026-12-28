@@ -1,0 +1,140 @@
+.periodTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.periodFilters label {
+  flex: 0 1 210px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid var(--ib-line);
+  border-radius: 10px;
+  background: var(--ib-surface);
+}
+
+.tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ib-ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button:not([aria-pressed="true"]):hover {
+  background: var(--ib-bg);
+  color: var(--ib-ink);
+}
+
+.tabs button[aria-pressed="true"] {
+  background: var(--ib-primary);
+  color: var(--ib-primary-ink);
+}
+
+.sectionHeading {
+  margin-top: 20px;
+}
+
+.gstGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.gstColumn {
+  min-width: 0;
+}
+
+.gstValues {
+  border: 1px solid var(--ib-line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.gstRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 8px;
+  padding: 9px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.gstRow + .gstRow {
+  border-top: 1px solid var(--ib-line);
+}
+
+.gstRow[data-total] {
+  background: var(--ib-bg);
+}
+
+.gstRow span {
+  color: var(--ib-ink-soft);
+}
+
+.gstRow strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin-top: 14px;
+  color: var(--ib-ink-soft);
+  font-size: 13px;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spin {
+    animation: spin .9s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@container directory (max-width: 780px) {
+  .gstGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container directory (max-width: 500px) {
+  .gstGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .periodFilters label {
+    flex: 1 1 120px;
+  }
+
+  .tabs {
+    width: 100%;
+  }
+
+  .tabs button {
+    flex-grow: 1;
+  }
+}

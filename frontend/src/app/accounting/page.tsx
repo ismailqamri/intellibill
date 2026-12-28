@@ -1,5 +1,9 @@
 "use client";
 
+import directory from "@/components/directory.module.css";
+import { FinanceCell, MetricCard } from "@/components/FinancialDisplay";
+import styles from "@/components/financial.module.css";
+import { ArrowDownLeft, ArrowUpRight, CreditCard, Landmark, List, Plus, ReceiptText, Smartphone, Wallet } from "lucide-react";
 import AddExpenseModal from "@/components/expenses/AddExpenseModal";
 import { fetchExpenses } from "@/lib/expenseApi";
 import { expensePaymentMethods as paymentMethods, type Expense } from "@/lib/expenses";
@@ -272,257 +276,177 @@ export default function AccountingPage() {
   };
 
   const balanceCards = [
-    {
-      label: "Cash Balance",
-      value: balances.cash,
-      icon: "₹",
-      tone: "cash",
-    },
-    {
-      label: "UPI Balance",
-      value: balances.upi,
-      icon: "U",
-      tone: "upi",
-    },
-    {
-      label: "Bank Balance",
-      value: balances.bank,
-      icon: "B",
-      tone: "bank",
-    },
-    {
-      label: "Card Balance",
-      value: balances.card,
-      icon: "C",
-      tone: "card",
-    },
+    { label: "Cash Balance", value: balances.cash, icon: Wallet },
+    { label: "UPI Balance", value: balances.upi, icon: Smartphone },
+    { label: "Bank Balance", value: balances.bank, icon: Landmark },
+    { label: "Card Balance", value: balances.card, icon: CreditCard },
+  ];
+  const summaryCards = [
+    { label: "Total Credits", value: formatCurrency(totalCredits), icon: ArrowDownLeft },
+    { label: "Total Debits", value: formatCurrency(totalDebits), icon: ArrowUpRight },
+    { label: "Ledger Entries", value: ledgerEntries.length, icon: List },
+    { label: "Expenses", value: expenses.length, icon: ReceiptText },
   ];
 
   return (
-    <main className="accounting-page">
-      <section className="accounting-hero">
+    <main className={directory.page}>
+      <header className="ib-hero">
         <div>
-          <p className="accounting-eyebrow">FINANCIAL MANAGEMENT</p>
-
+          <div className="ib-hello">FINANCIAL MANAGEMENT</div>
           <h1>Accounting</h1>
-
-          <p className="accounting-subtitle">
-            Track your business balances, expenses and financial
-            transactions from one place.
-          </p>
+          <p>Track business balances, expenses, and financial transactions from one place.</p>
         </div>
 
-        <div className="accounting-hero-actions">
+        <div className={styles.controls}>
           {canEditOpeningBalance && (
             <button
               type="button"
-              className="accounting-btn accounting-btn-secondary"
+              className={styles.button}
               onClick={() => setShowOpeningModal(true)}
             >
               Opening Balance
             </button>
           )}
-
           <button
             type="button"
-            className="accounting-btn accounting-btn-primary"
+            className="ib-btn-primary"
             onClick={() => setShowExpenseModal(true)}
           >
-            + Add Expense
+            <Plus size={16} aria-hidden="true" />
+            Add Expense
           </button>
         </div>
-      </section>
+      </header>
 
       {error && (
-        <div className="accounting-error">
-          <strong>Unable to load accounting data.</strong>
-          <span>{error}</span>
-
-          <button type="button" onClick={loadAccountingData}>
-            Retry
-          </button>
+        <div className="ib-error" role="alert">
+          <div className={styles.controls}>
+            <strong>Unable to load accounting data.</strong>
+            <span>{error}</span>
+            <button type="button" className={styles.button} onClick={loadAccountingData}>Retry</button>
+          </div>
         </div>
       )}
 
-      <section className="accounting-balance-grid">
-        {balanceCards.map((card) => (
-          <article
-            key={card.label}
-            className={`accounting-balance-card accounting-balance-${card.tone}`}
-          >
-            <div className="accounting-balance-top">
-              <span className="accounting-balance-icon">
-                {card.icon}
-              </span>
-
-              <span className="accounting-balance-label">
-                {card.label}
-              </span>
-            </div>
-
-            <strong>{formatCurrency(card.value)}</strong>
-          </article>
+      <section className={`ib-kpis ${directory.stats} ${styles.five}`} aria-label="Account balances" aria-busy={loading}>
+        {balanceCards.map(({ label, value, icon }) => (
+          <MetricCard key={label} label={label} value={loading ? "—" : formatCurrency(value)} icon={icon} />
         ))}
-
-        <article className="accounting-balance-card accounting-total-card">
-          <div className="accounting-balance-top">
-            <span className="accounting-balance-icon">Σ</span>
-
-            <span className="accounting-balance-label">
-              Total Balance
-            </span>
-          </div>
-
-          <strong>{formatCurrency(balances.total)}</strong>
-        </article>
+        <MetricCard label="Total Balance" value={loading ? "—" : formatCurrency(balances.total)} icon={Wallet} featured />
       </section>
 
-      <section className="accounting-summary-row">
-        <div className="accounting-summary-card">
-          <span>Total Credits</span>
-          <strong className="accounting-credit-text">
-            {formatCurrency(totalCredits)}
-          </strong>
-          <small>Money received into business accounts</small>
-        </div>
-
-        <div className="accounting-summary-card">
-          <span>Total Debits</span>
-          <strong className="accounting-debit-text">
-            {formatCurrency(totalDebits)}
-          </strong>
-          <small>Money paid out from business accounts</small>
-        </div>
-
-        <div className="accounting-summary-card">
-          <span>Ledger Entries</span>
-          <strong>{ledgerEntries.length}</strong>
-          <small>Recorded financial transactions</small>
-        </div>
-
-        <div className="accounting-summary-card">
-          <span>Expenses</span>
-          <strong>{expenses.length}</strong>
-          <small>Business expenses recorded</small>
-        </div>
+      <section className={`ib-kpis ${directory.stats} ${styles.compact}`} aria-label="Transaction summary" aria-busy={loading}>
+        {summaryCards.map(({ label, value, icon }) => (
+          <MetricCard key={label} label={label} value={loading ? "—" : value} icon={icon} />
+        ))}
       </section>
 
-      <section className="accounting-section">
-        <div className="accounting-section-header">
+      <section className={`ib-card ${directory.directory} ${styles.section}`}>
+        <div className={`ib-card-head ${styles.heading}`}>
           <div>
-            <p className="accounting-section-kicker">
+            <p className={styles.eyebrow}>
               TRANSACTION HISTORY
             </p>
-            <h2>Ledger</h2>
+            <h2 id="ledger-title">Ledger</h2>
           </div>
 
-          <div className="accounting-filters">
-            <select
-              value={ledgerFilter}
-              onChange={(event) =>
-                setLedgerFilter(event.target.value)
-              }
-              className="accounting-filter"
-            >
-              <option value="ALL">All Types</option>
-              <option value="CREDIT">Credit</option>
-              <option value="DEBIT">Debit</option>
-              <option value="ADJUSTMENT">Non-cash adjustment</option>
-            </select>
+          <div className={styles.filters}>
+            <label>
+              Transaction type
+              <select value={ledgerFilter} onChange={(event) => setLedgerFilter(event.target.value)}>
+                <option value="ALL">All Types</option>
+                <option value="CREDIT">Credit</option>
+                <option value="DEBIT">Debit</option>
+                <option value="ADJUSTMENT">Non-cash adjustment</option>
+              </select>
+            </label>
 
-            <select
-              value={paymentFilter}
-              onChange={(event) =>
-                setPaymentFilter(event.target.value)
-              }
-              className="accounting-filter"
-            >
-              <option value="ALL">All Methods</option>
-              <option value="non_cash">Non-cash</option>
-              {paymentMethods.map((method) => (
-                <option key={method.value} value={method.value}>
-                  {method.label}
-                </option>
-              ))}
-            </select>
+            <label>
+              Payment method
+              <select value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)}>
+                <option value="ALL">All Methods</option>
+                <option value="non_cash">Non-cash</option>
+                {paymentMethods.map((method) => (
+                  <option key={method.value} value={method.value}>{method.label}</option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
 
-        <div className="accounting-table-wrap">
-          <table className="accounting-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Source</th>
-                <th>Description</th>
-                <th>Method</th>
-                <th>Type</th>
-                <th className="accounting-amount-column">
+        <div className={directory.tableWrap}>
+          <table className={`${directory.table} ${styles.table}`} role="table" aria-labelledby="ledger-title">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Date</th>
+                <th scope="col" role="columnheader">Source</th>
+                <th scope="col" role="columnheader" className={styles.wide}>Description</th>
+                <th scope="col" role="columnheader">Method</th>
+                <th scope="col" role="columnheader">Type</th>
+                <th scope="col" role="columnheader" className={`${directory.number} ${styles.amount}`}>
                   Amount
                 </th>
               </tr>
             </thead>
 
-            <tbody>
+            <tbody role="rowgroup">
               {loading ? (
-                <tr>
+                <tr role="row">
                   <td
                     colSpan={6}
-                    className="accounting-empty-cell"
+                    className={styles.message} role="cell"
                   >
                     Loading ledger...
                   </td>
                 </tr>
               ) : filteredLedgerEntries.length === 0 ? (
-                <tr>
+                <tr role="row">
                   <td
                     colSpan={6}
-                    className="accounting-empty-cell"
+                    className={styles.message} role="cell"
                   >
                     No ledger entries found.
                   </td>
                 </tr>
               ) : (
                 filteredLedgerEntries.map((entry) => (
-                  <tr key={entry._id}>
-                    <td>{formatDate(entry.paymentDate || entry.createdAt)}</td>
+                  <tr role="row" key={entry._id}>
+                    <FinanceCell label="Date">{formatDate(entry.paymentDate || entry.createdAt)}</FinanceCell>
 
-                    <td>
+                    <FinanceCell label="Source">
                       <strong>{entry.source}</strong>
-                    </td>
+                    </FinanceCell>
 
-                    <td>
-                      <span className="accounting-description">
+                    <FinanceCell label="Description" className={styles.fullCell}>
+                      <span className={directory.muted}>
                         {entry.description || "-"}
                       </span>
-                    </td>
+                    </FinanceCell>
 
-                    <td>
-                      <span className="accounting-method">
+                    <FinanceCell label="Method">
+                      <span className={styles.badge}>
                         {entry.type === "ADJUSTMENT" ? "NON-CASH" : entry.paymentMethod.toUpperCase()}
                       </span>
-                    </td>
+                    </FinanceCell>
 
-                    <td>
+                    <FinanceCell label="Type">
                       <span
-                        className={`accounting-type accounting-type-${entry.type.toLowerCase()}`}
+                        className={`${styles.badge} ${entry.type === "ADJUSTMENT" ? styles.warn : entry.type === "CREDIT" ? styles.good : styles.bad}`}
                       >
                         {entry.type === "ADJUSTMENT" ? "NON-CASH ADJUSTMENT" : entry.type}
                       </span>
-                    </td>
+                    </FinanceCell>
 
-                    <td className="accounting-amount-column">
+                    <FinanceCell label="Amount" numeric>
                       <strong
                         className={
-                          entry.type === "ADJUSTMENT" ? "accounting-adjustment-text" : entry.type === "CREDIT"
-                            ? "accounting-credit-text"
-                            : "accounting-debit-text"
+                          entry.type === "ADJUSTMENT" ? styles.warn : entry.type === "CREDIT" ? styles.good : styles.bad
                         }
                       >
                         {entry.type === "ADJUSTMENT" ? "" : entry.type === "CREDIT" ? "+" : "-"}
                         {formatCurrency(entry.amount)}
                       </strong>
-                    </td>
+                    </FinanceCell>
                   </tr>
                 ))
               )}
@@ -531,88 +455,85 @@ export default function AccountingPage() {
         </div>
       </section>
 
-      <section className="accounting-section">
-        <div className="accounting-section-header">
+      <section className={`ib-card ${directory.directory} ${styles.section}`}>
+        <div className={`ib-card-head ${styles.heading}`}>
           <div>
-            <p className="accounting-section-kicker">
+            <p className={styles.eyebrow}>
               BUSINESS EXPENSES
             </p>
-            <h2>Recent Expenses</h2>
+            <h2 id="recent-expenses-title">Recent Expenses</h2>
           </div>
 
           <button
             type="button"
-            className="accounting-link-button"
+            className={styles.button}
             onClick={() => setShowExpenseModal(true)}
           >
             + Add Expense
           </button>
         </div>
 
-        <div className="accounting-table-wrap">
-          <table className="accounting-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Expense</th>
-                <th>Category</th>
-                <th>Payment Method</th>
-                <th>Withdrawn By</th>
-                <th className="accounting-amount-column">
+        <div className={directory.tableWrap}>
+          <table className={`${directory.table} ${styles.table}`} role="table" aria-labelledby="recent-expenses-title">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Date</th>
+                <th scope="col" role="columnheader" className={styles.wide}>Expense</th>
+                <th scope="col" role="columnheader">Category</th>
+                <th scope="col" role="columnheader">Payment Method</th>
+                <th scope="col" role="columnheader">Withdrawn By</th>
+                <th scope="col" role="columnheader" className={`${directory.number} ${styles.amount}`}>
                   Amount
                 </th>
               </tr>
             </thead>
 
-            <tbody>
+            <tbody role="rowgroup">
               {loading ? (
-                <tr>
+                <tr role="row">
                   <td
                     colSpan={6}
-                    className="accounting-empty-cell"
+                    className={styles.message} role="cell"
                   >
                     Loading expenses...
                   </td>
                 </tr>
               ) : recentExpenses.length === 0 ? (
-                <tr>
+                <tr role="row">
                   <td
                     colSpan={6}
-                    className="accounting-empty-cell"
+                    className={styles.message} role="cell"
                   >
                     No expenses recorded yet.
                   </td>
                 </tr>
               ) : (
                 recentExpenses.map((expense) => (
-                  <tr key={expense._id}>
-                    <td>{formatDate(expense.createdAt)}</td>
+                  <tr role="row" key={expense._id}>
+                    <FinanceCell label="Date">{formatDate(expense.createdAt)}</FinanceCell>
 
-                    <td>
-                      <strong>{expense.title}</strong>
+                    <FinanceCell label="Expense" className={styles.fullCell}>
+                      <div className={directory.cellStack}>
+                        <strong>{expense.title}</strong>
+                        {expense.notes && <span className={directory.muted}>{expense.notes}</span>}
+                      </div>
+                    </FinanceCell>
 
-                      {expense.notes && (
-                        <span className="accounting-secondary-text">
-                          {expense.notes}
-                        </span>
-                      )}
-                    </td>
+                    <FinanceCell label="Category">{expense.category}</FinanceCell>
 
-                    <td>{expense.category}</td>
-
-                    <td>
-                      <span className="accounting-method">
+                    <FinanceCell label="Payment Method">
+                      <span className={styles.badge}>
                         {expense.paymentMethod.toUpperCase()}
                       </span>
-                    </td>
+                    </FinanceCell>
 
-                    <td>{expense.withdrawnBy || "-"}</td>
+                    <FinanceCell label="Withdrawn By">{expense.withdrawnBy || "-"}</FinanceCell>
 
-                    <td className="accounting-amount-column">
-                      <strong className="accounting-debit-text">
+                    <FinanceCell label="Amount" numeric>
+                      <strong className={styles.bad}>
                         -{formatCurrency(expense.amount)}
                       </strong>
-                    </td>
+                    </FinanceCell>
                   </tr>
                 ))
               )}
@@ -621,61 +542,63 @@ export default function AccountingPage() {
         </div>
       </section>
 
-      <section className="accounting-opening-card">
-        <div>
-          <p className="accounting-section-kicker">
-            STARTING POSITION
-          </p>
+      <section className={`ib-card ${directory.directory} ${styles.section}`}>
+        <div className={`ib-card-head ${styles.heading}`}>
+          <div>
+            <p className={styles.eyebrow}>
+              STARTING POSITION
+            </p>
 
-          <h2>Opening Balance</h2>
+            <h2>Opening Balance</h2>
+
+            {openingBalance ? (
+              <p>
+                Opening balance was configured on{" "}
+                <strong>
+                  {formatDate(openingBalance.openingDate)}
+                </strong>
+                .
+              </p>
+            ) : (
+              <p>
+                No opening balance has been configured yet.
+              </p>
+            )}
+          </div>
 
           {openingBalance ? (
-            <p>
-              Opening balance was configured on{" "}
-              <strong>
-                {formatDate(openingBalance.openingDate)}
-              </strong>
-              .
-            </p>
+            <div className="accounting-opening-values">
+              <span>
+                Cash
+                <strong>
+                  {formatCurrency(openingBalance.cash)}
+                </strong>
+              </span>
+
+              <span>
+                UPI
+                <strong>
+                  {formatCurrency(openingBalance.upi)}
+                </strong>
+              </span>
+
+              <span>
+                Bank
+                <strong>
+                  {formatCurrency(openingBalance.bank)}
+                </strong>
+              </span>
+            </div>
           ) : (
-            <p>
-              No opening balance has been configured yet.
-            </p>
+            <button
+              type="button"
+              className="ib-btn-primary"
+              onClick={() => setShowOpeningModal(true)}
+            >
+              Set Opening Balance
+            </button>
           )}
         </div>
-
-        {openingBalance ? (
-          <div className="accounting-opening-values">
-            <span>
-              Cash
-              <strong>
-                {formatCurrency(openingBalance.cash)}
-              </strong>
-            </span>
-
-            <span>
-              UPI
-              <strong>
-                {formatCurrency(openingBalance.upi)}
-              </strong>
-            </span>
-
-            <span>
-              Bank
-              <strong>
-                {formatCurrency(openingBalance.bank)}
-              </strong>
-            </span>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="accounting-btn accounting-btn-primary"
-            onClick={() => setShowOpeningModal(true)}
-          >
-            Set Opening Balance
-          </button>
-        )}
       </section>
 
       {showExpenseModal && (
@@ -697,18 +620,19 @@ export default function AccountingPage() {
             }
           }}
         >
-          <div className="accounting-modal accounting-opening-modal">
+          <div className="accounting-modal accounting-opening-modal" role="dialog" aria-modal="true" aria-labelledby="opening-balance-title">
             <div className="accounting-modal-header">
               <div>
                 <p className="accounting-section-kicker">
                   STARTING POSITION
                 </p>
-                <h2>Opening Balance</h2>
+                <h2 id="opening-balance-title">Opening Balance</h2>
               </div>
 
               <button
                 type="button"
                 className="accounting-modal-close"
+                aria-label="Close opening balance"
                 onClick={() => setShowOpeningModal(false)}
               >
                 ×

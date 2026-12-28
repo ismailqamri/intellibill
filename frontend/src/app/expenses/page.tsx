@@ -1,7 +1,9 @@
 "use client";
 import DateField from "@/components/DateField";
-
-
+import directory from "@/components/directory.module.css";
+import { FinanceCell, MetricCard } from "@/components/FinancialDisplay";
+import styles from "@/components/financial.module.css";
+import { CalendarDays, IndianRupee, Plus, Wallet, Landmark } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AddExpenseModal from "@/components/expenses/AddExpenseModal";
 import RowActionMenu from "@/components/RowActionMenu";
@@ -10,7 +12,6 @@ import {
   expenseCategories, expensePaymentMethods, filterExpenses, summarizeExpenses,
   type Expense, type ExpenseFilters,
 } from "@/lib/expenses";
-import styles from "../sales/sales-history.module.css";
 import expenseStyles from "./expenses.module.css";
 
 const defaults: ExpenseFilters = { search: "", from: "", to: "", category: "", method: "" };
@@ -76,10 +77,10 @@ export default function ExpensesPage() {
   const invalidRange = !!filters.from && !!filters.to && filters.from > filters.to;
   const hasFilters = Object.values(filters).some(value => value.trim());
   const cards = [
-    { label: "Total Expenses", value: summary.total },
-    { label: "This Month", value: summary.thisMonth },
-    { label: "Cash Expenses", value: summary.cash },
-    { label: "Bank/UPI Expenses", value: summary.bankUpi },
+    { label: "Total Expenses", value: summary.total, icon: IndianRupee },
+    { label: "This Month", value: summary.thisMonth, icon: CalendarDays },
+    { label: "Cash Expenses", value: summary.cash, icon: Wallet },
+    { label: "Bank/UPI Expenses", value: summary.bankUpi, icon: Landmark },
   ];
 
   function setFilter(key: keyof ExpenseFilters, value: string) {
@@ -95,34 +96,50 @@ export default function ExpensesPage() {
 
   return (
     <>
-      <main className={styles.page}>
-        <header className={`${styles.header} ${expenseStyles.header}`}>
-          <div><h1>Expenses</h1><p>Record expenses and review your expense history.</p></div>
-          <button type="button" className="accounting-btn accounting-btn-primary" onClick={() => {
+      <main className={directory.page}>
+        <header className="ib-hero">
+          <div>
+            <div className="ib-hello">EXPENSE MANAGEMENT</div>
+            <h1>Expenses</h1>
+            <p>Record business expenses and review spending by date, category, and payment method.</p>
+          </div>
+          <button type="button" className="ib-btn-primary" onClick={() => {
             setNotice("");
             setShowAdd(true);
-          }}>+ Add Expense</button>
+          }}>
+            <Plus size={16} aria-hidden="true" />
+            Add Expense
+          </button>
         </header>
 
-        {notice && <p role="status">{notice}</p>}
-        {error && <p className={styles.error} role="alert">{error} <button onClick={reload}>Retry</button></p>}
+        {notice && <p className={expenseStyles.notice} role="status">{notice}</p>}
+        {error && (
+          <div className="ib-error" role="alert">
+            <div className={styles.controls}>{error} <button type="button" className={styles.button} onClick={reload}>Retry</button></div>
+          </div>
+        )}
 
         <p className={expenseStyles.scope}>
           {hasFilters ? "Totals reflect the current filters." : "Totals cover all your recorded expenses."}
         </p>
-        <section className={styles.summary} aria-label="Expense summary" aria-busy={loading}>
-          {cards.map(({ label, value }) => (
-            <div className={styles.card} key={label}>
-              <span>{label}</span>
-              <strong>{loading || error || invalidRange ? "—" : money(value)}</strong>
-            </div>
+        <section className={`ib-kpis ${directory.stats}`} aria-label="Expense summary" aria-busy={loading}>
+          {cards.map(({ label, value, icon }) => (
+            <MetricCard key={label} label={label} icon={icon} value={loading || error || invalidRange ? "—" : money(value)} />
           ))}
         </section>
 
-        <section className={styles.panel} aria-label="Expense history">
-          <div className={styles.filters}>
-            <label className={styles.search}>Search expense titles
-              <input type="search" value={filters.search} onChange={event => setFilter("search", event.target.value)} />
+        <section className={`ib-card ${directory.directory}`} aria-labelledby="expense-history">
+          <div className={`ib-card-head ${styles.heading}`}>
+            <div>
+              <h2 id="expense-history">Expense History</h2>
+              {!loading && !error && !invalidRange && (
+                <p role="status">{filtered.length} {filtered.length === 1 ? "expense" : "expenses"}</p>
+              )}
+            </div>
+          </div>
+          <div className={`${styles.filters} ${expenseStyles.filters}`}>
+            <label className={expenseStyles.search}>Search expense titles
+              <input type="search" placeholder="Search expenses…" value={filters.search} onChange={event => setFilter("search", event.target.value)} />
             </label>
             <label>From date
               <DateField label="from" value={filters.from} max={filters.to || undefined} onChange={value => setFilter("from", value)} />
@@ -142,47 +159,55 @@ export default function ExpensesPage() {
                 {expensePaymentMethods.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <button onClick={() => { setFilters(defaults); setPage(1); }}>Clear filters</button>
+            <button type="button" className={styles.button} onClick={() => { setFilters(defaults); setPage(1); }}>Clear Filters</button>
           </div>
 
-          {!loading && !error && !invalidRange && (
-            <p className={styles.caption} role="status">{filtered.length} {filtered.length === 1 ? "expense" : "expenses"}</p>
+          {loading || error || invalidRange || !rows.length ? (
+            <div className={directory.empty} role="status">
+              {loading ? "Loading expenses…" : error ? "Expense history is unavailable."
+                : invalidRange ? "Choose a from date on or before the to date."
+                  : hasFilters ? "No expenses match these filters." : "No expenses are available for your account yet."}
+            </div>
+          ) : (
+            <div className={directory.tableWrap}>
+              <table className={`${directory.table} ${styles.table}`} role="table" aria-labelledby="expense-history">
+                <thead role="rowgroup"><tr role="row">
+                  <th scope="col" role="columnheader">Expense Title</th>
+                  <th scope="col" role="columnheader">Expense Date</th>
+                  <th scope="col" role="columnheader">Category</th>
+                  <th scope="col" role="columnheader">Payment Method</th>
+                  <th scope="col" role="columnheader">Withdrawn By</th>
+                  <th scope="col" role="columnheader">Notes</th>
+                  <th scope="col" role="columnheader" className={directory.number}>Amount</th>
+                  <th scope="col" role="columnheader" className={directory.actions}>Actions</th>
+                </tr></thead>
+                <tbody role="rowgroup">
+                  {rows.map(expense => (
+                    <tr key={expense._id} role="row">
+                      <FinanceCell className={directory.identity}><strong>{expense.title}</strong></FinanceCell>
+                      <FinanceCell label="Expense Date">{date(expense.createdAt)}</FinanceCell>
+                      <FinanceCell label="Category">{expense.category}</FinanceCell>
+                      <FinanceCell label="Payment Method"><span className={styles.badge}>{methodLabel(expense.paymentMethod)}</span></FinanceCell>
+                      <FinanceCell label="Withdrawn By">{expense.withdrawnBy || "—"}</FinanceCell>
+                      <FinanceCell label="Notes">{expense.notes || "—"}</FinanceCell>
+                      <FinanceCell label="Amount" numeric><strong>{money(expense.amount)}</strong></FinanceCell>
+                      <FinanceCell className={directory.actions}>
+                        <RowActionMenu
+                          label={`Actions for expense ${expense.title}`}
+                          actions={[{ label: "View details", onSelect: () => setDetail(expense) }]}
+                        />
+                      </FinanceCell>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-          <div className={styles.tableWrap}>
-            <table>
-              <caption className={styles.srOnly}>Expense history</caption>
-              <thead><tr>
-                {["Expense Date", "Expense Title", "Category", "Payment Method", "Withdrawn By", "Notes", "Amount", "Actions"]
-                  .map(label => <th scope="col" key={label}>{label}</th>)}
-              </tr></thead>
-              <tbody>
-                {loading || error || invalidRange || !rows.length ? (
-                  <tr><td colSpan={8}>
-                    {loading ? "Loading expenses…" : error ? "Expense history is unavailable."
-                      : invalidRange ? "Choose a from date on or before the to date."
-                        : hasFilters ? "No expenses match these filters." : "No expenses are available for your account yet."}
-                  </td></tr>
-                ) : rows.map(expense => (
-                  <tr key={expense._id}>
-                    <td>{date(expense.createdAt)}</td><td>{expense.title}</td><td>{expense.category}</td>
-                    <td>{methodLabel(expense.paymentMethod)}</td><td>{expense.withdrawnBy || "—"}</td>
-                    <td className={expenseStyles.notes}>{expense.notes || "—"}</td><td>{money(expense.amount)}</td>
-                    <td>
-                      <RowActionMenu
-                        label={`Actions for expense ${expense.title}`}
-                        actions={[{ label: "View details", onSelect: () => setDetail(expense) }]}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
           {!loading && !error && pageCount > 1 && (
-            <nav className={styles.pagination} aria-label="Expense pagination">
+            <nav className={`${styles.controls} ${expenseStyles.pagination}`} aria-label="Expense pagination">
               <span>Page {currentPage} of {pageCount}</span>
-              <button disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
-              <button disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+              <button type="button" className={styles.button} disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+              <button type="button" className={styles.button} disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
             </nav>
           )}
         </section>

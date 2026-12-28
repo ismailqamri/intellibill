@@ -1,0 +1,254 @@
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.controls :global(.ib-btn-primary),
+.controls :global(.ib-btn-primary):hover {
+  text-decoration: none;
+}
+
+.filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.filters label {
+  display: grid;
+  flex: 1 1 140px;
+  min-width: 0;
+  gap: 5px;
+  color: var(--ib-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.filters :is(input, select, :global(.ib-date)) {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid var(--ib-line);
+  border-radius: 9px;
+  background: var(--ib-bg);
+  color: var(--ib-ink);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.filters :is(input, select, :global(.ib-date)):focus-visible,
+.controls a:focus-visible {
+  outline: 2px solid var(--ib-accent);
+  outline-offset: 2px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid var(--ib-line);
+  border-radius: 9px;
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--ib-bg);
+}
+
+.controls button:disabled,
+.filters button:disabled,
+.button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.section {
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.heading {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.heading :is(h2, h3) {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.heading .eyebrow {
+  color: var(--ib-accent);
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.compact :global(.ib-kpi) {
+  padding-block: 12px;
+}
+
+.compact :global(.ib-kpi-top) {
+  margin-bottom: 6px;
+}
+
+.compact :global(.ib-kpi-value) {
+  font-size: 19px;
+}
+
+.five {
+  --directory-stat-columns: 5;
+}
+
+.three {
+  --directory-stat-columns: 3;
+}
+
+.featured.featured {
+  border-inline-start-color: var(--ib-primary);
+  background: color-mix(in srgb, var(--ib-primary) 8%, var(--ib-surface));
+}
+
+.featured :global(.ib-kpi-icon) {
+  background: var(--ib-primary);
+  color: var(--ib-primary-ink);
+}
+
+.badge {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 7px;
+  border-radius: 20px;
+  background: var(--ib-bg);
+  color: var(--ib-ink-soft);
+  font-size: 11px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.good {
+  color: color-mix(in srgb, var(--ib-good) 55%, var(--ib-ink));
+}
+
+.bad {
+  color: color-mix(in srgb, var(--ib-bad) 55%, var(--ib-ink));
+}
+
+.warn {
+  color: color-mix(in srgb, var(--ib-warn) 55%, var(--ib-ink));
+}
+
+.badge.good { background: var(--ib-good-bg); }
+.badge.bad { background: var(--ib-bad-bg); }
+.badge.warn { background: var(--ib-warn-bg); }
+
+.table tr .message {
+  text-align: center;
+  color: var(--ib-ink-soft);
+  padding: 24px 12px;
+}
+
+.table .wide {
+  width: 25%;
+}
+
+.table .amount {
+  width: 16%;
+}
+
+.table .counterparty {
+  width: 20%;
+}
+
+.table .paymentStatus {
+  width: 92px;
+}
+
+.recordLink {
+  color: var(--ib-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.recordLink:hover {
+  color: var(--ib-accent);
+}
+
+@container directory (max-width: 950px) {
+  .table :is(th, td) {
+    padding-inline: 7px;
+  }
+}
+
+@container directory (max-width: 650px) {
+  .five > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .table tr .message,
+  .table .fullCell {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+}
+
+@container directory (max-width: 500px) {
+  .filters label {
+    flex-basis: 120px;
+  }
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid;
+  border-radius: 9px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.notice[data-tone="success"] {
+  border-color: var(--ib-good);
+  background: var(--ib-good-bg);
+  color: color-mix(in srgb, var(--ib-good) 55%, var(--ib-ink));
+}
+
+.notice[data-tone="error"] {
+  border-color: var(--ib-bad);
+  background: var(--ib-bad-bg);
+  color: color-mix(in srgb, var(--ib-bad) 55%, var(--ib-ink));
+}
+
+.notice > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.notice > button:hover {
+  background: var(--ib-surface);
+}

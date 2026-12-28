@@ -1,10 +1,13 @@
 "use client";
 
+import styles from "@/components/directory.module.css";
 import RowActionMenu from "@/components/RowActionMenu";
 import { useInvoicePaymentRefresh } from "@/lib/invoicePaymentRefresh";
 import { useHasPermission } from "@/lib/usePermission";
 import { useGlobalSearchSync } from "@/hooks/useGlobalSearchSync";
+import { IndianRupee, Plus, ReceiptText, Search, Users, X } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import customerStyles from "./customers.module.css";
 
 type Customer = {
   _id: string;
@@ -392,221 +395,182 @@ export default function CustomersPage() {
     if (selectedCustomer) void openCustomerDetails(selectedCustomer);
   });
 
+  const stats = [
+    { label: "Total Customers", value: customers.length, icon: Users },
+    { label: "Customers with GSTIN", value: customersWithGST, icon: ReceiptText },
+    { label: "Outstanding Amount", value: formatCurrency(totalOutstanding), icon: IndianRupee },
+  ];
+  const customerCount = `${customers.length} ${customers.length === 1 ? "customer" : "customers"}`;
+
   return (
-    <main className="customers-page">
-      <section className="customers-header">
+    <main className={styles.page}>
+      <header className="ib-hero">
         <div>
-          <div className="customers-breadcrumb">
-            Dashboard <span>/</span> Customers
-          </div>
-
+          <div className="ib-hello">CUSTOMER MANAGEMENT</div>
           <h1>Customers</h1>
-
-          <p>
-            Manage your customer relationships and outstanding balances.
-          </p>
+          <p>Manage customer relationships, GST details, and outstanding balances.</p>
         </div>
 
         <button type="button" className="ib-btn-primary" onClick={openAddForm}>
-          ＋ Add Customer
+          <Plus size={16} aria-hidden="true" />
+          Add Customer
         </button>
-      </section>
+      </header>
 
-      {error && (
-        <div className="customers-alert customers-alert-error">
+      {error && !showForm && (
+        <div className={`ib-error ${customerStyles.notice} ${customerStyles.error}`} role="alert">
           {error}
-          <button onClick={() => setError("")}>×</button>
+          <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
       )}
 
       {success && (
-        <div className="customers-alert customers-alert-success">
+        <div className={`${customerStyles.notice} ${customerStyles.success}`} role="status">
           {success}
-          <button onClick={() => setSuccess("")}>×</button>
+          <button type="button" aria-label="Dismiss message" onClick={() => setSuccess("")}>
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
       )}
 
-      <section className="customers-stat-grid">
-        <div className="customers-stat-card">
-          <div className="customers-stat-icon">👥</div>
-
-          <div>
-            <span>Total Customers</span>
-            <strong>{customers.length}</strong>
-          </div>
-        </div>
-
-        <div className="customers-stat-card">
-          <div className="customers-stat-icon">✓</div>
-
-          <div>
-            <span>Customers with GSTIN</span>
-            <strong>{customersWithGST}</strong>
-          </div>
-        </div>
-
-        <div className="customers-stat-card">
-          <div className="customers-stat-icon">₹</div>
-
-          <div>
-            <span>Outstanding Amount</span>
-            <strong>{formatCurrency(totalOutstanding)}</strong>
-          </div>
-        </div>
+      <section className={`ib-kpis ${styles.stats} ${customerStyles.stats}`} aria-label="Customer summary">
+        {stats.map(({ label, value, icon: Icon }) => (
+          <article className="ib-kpi" key={label}>
+            <div className="ib-kpi-top">
+              <span className="ib-kpi-icon"><Icon size={16} aria-hidden="true" /></span>
+            </div>
+            <div className="ib-kpi-label">{label}</div>
+            <div className="ib-kpi-value ib-num">{loading ? "—" : value}</div>
+          </article>
+        ))}
       </section>
 
-      <section className="customers-card">
-        <div className="customers-toolbar">
+      <section className={`ib-card ${styles.directory}`} aria-labelledby="customer-directory">
+        <div className={`ib-card-head ${styles.directoryHeading}`}>
           <div>
-            <h2>Customer Directory</h2>
+            <h2 id="customer-directory">Customer Directory</h2>
             <p>
-              {filteredCustomers.length} customer
-              {filteredCustomers.length === 1 ? "" : "s"} found
+              {loading
+                ? "Loading customer records…"
+                : `${filteredCustomers.length === customers.length ? "" : `${filteredCustomers.length} of `}${customerCount}`}
             </p>
           </div>
 
-          <div className="customers-search">
-            <span>⌕</span>
-
+          <div className={`${styles.search} ${customerStyles.search}`}>
+            <Search size={15} aria-hidden="true" />
             <input
-              type="text"
-              placeholder="Search customers..."
+              type="search"
+              aria-label="Search customers"
+              placeholder="Search customers…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-
             {search && (
-              <button onClick={() => setSearch("")}>×</button>
+              <button type="button" aria-label="Clear customer search" onClick={() => setSearch("")}>
+                <X size={14} aria-hidden="true" />
+              </button>
             )}
           </div>
         </div>
 
-        <div className="customers-table-wrap">
-          <table className="customers-table">
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Phone</th>
-                <th>GSTIN</th>
-                <th>Email</th>
-                <th>Outstanding</th>
-                <th>Added</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="customers-empty">
-                    Loading customers...
-                  </td>
+        {loading ? (
+          <div className={styles.empty} role="status">Loading customers…</div>
+        ) : filteredCustomers.length === 0 ? (
+          <div className={styles.empty}>
+            <span className="ib-kpi-icon"><Users size={16} aria-hidden="true" /></span>
+            <h3>{search ? "No customers found" : "No customers yet"}</h3>
+            <p>{search ? "Try changing your search." : "Add your first customer to get started."}</p>
+            {!search && (
+              <button type="button" className={styles.secondaryButton} onClick={openAddForm}>
+                Add Customer
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className={styles.tableWrap} role="region" aria-label="Customer records">
+            <table className={styles.table} role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Customer</th>
+                  <th scope="col" role="columnheader" className={customerStyles.phoneColumn}>Phone</th>
+                  <th scope="col" role="columnheader" className={styles.gstinColumn}>GSTIN</th>
+                  <th scope="col" role="columnheader" className={customerStyles.emailColumn}>Email</th>
+                  <th scope="col" role="columnheader" className={`${styles.balanceColumn} ${styles.number}`}>Outstanding Balance</th>
+                  <th scope="col" role="columnheader" className={customerStyles.dateColumn}>Added Date</th>
+                  <th scope="col" role="columnheader" className={styles.actions}>Actions</th>
                 </tr>
-              ) : filteredCustomers.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="customers-empty">
-                    <div className="customers-empty-icon">👥</div>
+              </thead>
+              <tbody role="rowgroup">
+                {filteredCustomers.map((customer) => {
+                  const outstanding = outstandingMap[customer._id] || 0;
 
-                    <strong>
-                      {search
-                        ? "No customers found"
-                        : "No customers yet"}
-                    </strong>
-
-                    <p>
-                      {search
-                        ? "Try changing your search."
-                        : "Add your first customer to get started."}
-                    </p>
-
-                    {!search && (
-                      <button
-                        type="button"
-                        className="ib-btn-primary mx-auto"
-                        onClick={openAddForm}
-                      >
-                        ＋ Add Customer
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                filteredCustomers.map((customer) => (
-                  <tr key={customer._id}>
-                    <td>
-                      <button
-                        className="customers-name-btn"
-                        onClick={() => openCustomerDetails(customer)}
-                      >
-                        <span className="customers-avatar">
-                          {customer.name.charAt(0).toUpperCase()}
-                        </span>
-
-                        <span>
-                          <strong>{customer.name}</strong>
-                          <small>{customer.address || "No address"}</small>
-                        </span>
-                      </button>
-                    </td>
-
-                    <td>{customer.phone || "—"}</td>
-
-                    <td>
-                      {customer.gstNumber ? (
-                        <span className="customers-gstin">
-                          {customer.gstNumber}
-                        </span>
-                      ) : (
-                        <span className="customers-muted">—</span>
-                      )}
-                    </td>
-
-                    <td>{customer.email || "—"}</td>
-
-                    <td>
-                      <strong
-                        className={
-                          Number(outstandingMap[customer._id] || 0) > 0
-                            ? "customers-outstanding"
-                            : "customers-paid"
-                        }
-                      >
-                        {formatCurrency(
-                          outstandingMap[customer._id] || 0
-                        )}
-                      </strong>
-                    </td>
-
-                    <td>{formatDate(customer.createdAt)}</td>
-
-                    <td>
-                      <RowActionMenu
-                        label={`Actions for customer ${customer.name}`}
-                        actions={[
-                          { label: "View Customer", onSelect: () => openCustomerDetails(customer) },
-                          { label: "Edit Customer", onSelect: () => openEditForm(customer) },
-                          canDeleteCustomer && {
-                            label: "Delete Customer",
-                            destructive: true,
-                            onSelect: () => handleDelete(customer),
-                          },
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                  return (
+                    <tr key={customer._id} role="row">
+                      <td role="cell" className={styles.identity}>
+                        <button type="button" className={`${styles.identityContent} ${customerStyles.customerLink}`}
+                          onClick={() => openCustomerDetails(customer)}>
+                          <span className={styles.avatar} aria-hidden="true">
+                            {customer.name.charAt(0).toUpperCase()}
+                          </span>
+                          <span className={styles.cellStack}>
+                            <strong>{customer.name}</strong>
+                            <span className={styles.muted}>{customer.address || "No address"}</span>
+                          </span>
+                        </button>
+                      </td>
+                      <td role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">Phone</span>
+                        {customer.phone || "—"}
+                      </td>
+                      <td role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">GSTIN</span>
+                        {customer.gstNumber || <span className={styles.muted}>—</span>}
+                      </td>
+                      <td role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">Email</span>
+                        {customer.email || "—"}
+                      </td>
+                      <td role="cell" className={styles.number}>
+                        <span className={styles.mobileLabel} aria-hidden="true">Outstanding Balance</span>
+                        <strong className={Number(outstanding) > 0 ? styles.outstanding : undefined}>
+                          {formatCurrency(outstanding)}
+                        </strong>
+                      </td>
+                      <td role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">Added Date</span>
+                        {formatDate(customer.createdAt)}
+                      </td>
+                      <td role="cell" className={styles.actions}>
+                        <RowActionMenu
+                          label={`Actions for customer ${customer.name}`}
+                          actions={[
+                            { label: "View Customer", onSelect: () => openCustomerDetails(customer) },
+                            { label: "Edit Customer", onSelect: () => openEditForm(customer) },
+                            canDeleteCustomer && {
+                              label: "Delete Customer",
+                              destructive: true,
+                              onSelect: () => handleDelete(customer),
+                            },
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {showForm && (
         <div className="customers-modal-backdrop">
-          <div className="customers-modal">
+          <div className="customers-modal" role="dialog" aria-modal="true" aria-labelledby="customer-form-title">
             <div className="customers-modal-header">
               <div>
-                <h2>
+                <h2 id="customer-form-title">
                   {editingCustomer ? "Edit Customer" : "Add Customer"}
                 </h2>
 
@@ -618,7 +582,9 @@ export default function CustomersPage() {
               </div>
 
               <button
+                type="button"
                 className="customers-modal-close"
+                aria-label="Close"
                 onClick={closeForm}
                 disabled={saving}
               >
@@ -627,6 +593,14 @@ export default function CustomersPage() {
             </div>
 
             <form onSubmit={handleSubmit}>
+              {error && (
+                <div className={`ib-error ${styles.formError} ${customerStyles.notice} ${customerStyles.error}`} role="alert">
+                  {error}
+                  <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               <div className="customers-form-grid">
                 <label>
                   <span>Name *</span>
@@ -727,10 +701,10 @@ export default function CustomersPage() {
                 </label>
               </div>
 
-              <div className="customers-modal-footer">
+              <div className={styles.dialogActions}>
                 <button
                   type="button"
-                  className="customers-cancel-btn"
+                  className={styles.secondaryButton}
                   onClick={closeForm}
                   disabled={saving}
                 >
@@ -739,7 +713,7 @@ export default function CustomersPage() {
 
                 <button
                   type="submit"
-                  className="customers-primary-btn"
+                  className="ib-btn-primary"
                   disabled={saving}
                 >
                   {saving
@@ -756,7 +730,7 @@ export default function CustomersPage() {
 
       {selectedCustomer && (
         <div className="customers-modal-backdrop">
-          <div className="customers-modal customers-details-modal">
+          <div className="customers-modal customers-details-modal" role="dialog" aria-modal="true" aria-labelledby="customer-detail-title">
             <div className="customers-modal-header">
               <div className="customers-details-heading">
                 <span className="customers-large-avatar">
@@ -764,13 +738,15 @@ export default function CustomersPage() {
                 </span>
 
                 <div>
-                  <h2>{selectedCustomer.name}</h2>
+                  <h2 id="customer-detail-title">{selectedCustomer.name}</h2>
                   <p>Customer details and account summary</p>
                 </div>
               </div>
 
               <button
+                type="button"
                 className="customers-modal-close"
+                aria-label="Close"
                 onClick={() => {
                   setSelectedCustomer(null);
                   setSummary(null);
@@ -780,7 +756,7 @@ export default function CustomersPage() {
               </button>
             </div>
 
-            <div className="customers-details-info">
+            <div className={`customers-details-info ${styles.details}`}>
               <div>
                 <span>Phone</span>
                 <strong>{selectedCustomer.phone || "—"}</strong>
@@ -832,7 +808,7 @@ export default function CustomersPage() {
 
                   <div>
                     <span>Total Paid</span>
-                    <strong className="customers-paid">
+                    <strong className={customerStyles.paid}>
                       {formatCurrency(summary.totalPaid)}
                     </strong>
                   </div>
@@ -840,7 +816,7 @@ export default function CustomersPage() {
                   {summary.totalSettlementAdjustments > 0 && <div><span>Settlement Adjustments · Non-cash</span><strong>{formatCurrency(summary.totalSettlementAdjustments)}</strong></div>}
                   <div>
                     <span>Outstanding Receivable</span>
-                    <strong className="customers-outstanding">
+                    <strong className={styles.outstanding}>
                       {formatCurrency(summary.totalOutstanding)}
                     </strong>
                   </div>
@@ -852,9 +828,9 @@ export default function CustomersPage() {
               )}
             </div>
 
-            <div className="customers-modal-footer">
+            <div className={styles.dialogActions}>
               <button
-                className="customers-cancel-btn"
+                className={styles.secondaryButton}
                 onClick={() => {
                   setSelectedCustomer(null);
                   setSummary(null);
@@ -864,7 +840,7 @@ export default function CustomersPage() {
               </button>
 
               <button
-                className="customers-primary-btn"
+                className="ib-btn-primary"
                 onClick={() => {
                   setSelectedCustomer(null);
                   openEditForm(selectedCustomer);

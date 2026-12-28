@@ -1,7 +1,8 @@
 "use client";
 import DateField from "@/components/DateField";
-
-
+import directory from "@/components/directory.module.css";
+import { FinanceCell, MetricCard, PaymentBadge } from "@/components/FinancialDisplay";
+import financial from "@/components/financial.module.css";
 import RowActionMenu from "@/components/RowActionMenu";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -1103,496 +1104,142 @@ export default function PurchasesPage() {
   // =====================================================
 
   return (
-    <main className="purchases-page">
-
-      {/* =================================================
-          HEADER
-      ================================================= */}
-
-      <div className="purchases-header">
-
+    <main className={directory.page}>
+      <header className="ib-hero">
         <div>
-
-          <div className="purchases-eyebrow">
-            <Package size={15} />
-            Purchase Management
-          </div>
-
-          <h1>
-            Purchases
-          </h1>
-
-          <p>
-            Record supplier purchases,
-            manage payments and keep
-            inventory updated.
-          </p>
-
+          <div className="ib-hello">PURCHASE MANAGEMENT</div>
+          <h1>Purchases</h1>
+          <p>Record supplier purchases, manage payments, and keep inventory updated.</p>
         </div>
 
-        <div className="purchases-header-actions">
-
-          <button
-            type="button"
-            className="purchases-refresh-btn"
-            onClick={fetchData}
-            disabled={loading}
-          >
-            <RefreshCw
-              size={16}
-              className={
-                loading
-                  ? "purchases-spin"
-                  : ""
-              }
-            />
-
+        <div className={financial.controls}>
+          <button type="button" className={financial.button} onClick={fetchData} disabled={loading}>
+            <RefreshCw size={16} className={loading ? "purchases-spin" : undefined} aria-hidden="true" />
             Refresh
           </button>
-
-          <button
-            type="button"
-            className="purchases-ocr-btn"
-            onClick={() => setShowOcrModal(true)}
-          >
-            <ScanText size={17} />
+          <button type="button" className={financial.button} onClick={() => setShowOcrModal(true)}>
+            <ScanText size={16} aria-hidden="true" />
             Scan / Upload Bill
           </button>
-
-          <button
-            type="button"
-            className="purchases-primary-btn"
-            onClick={() => {
-              resetForm();
-              setShowForm(true);
-            }}
-          >
-            <Plus size={17} />
+          <button type="button" className="ib-btn-primary" onClick={() => {
+            resetForm();
+            setShowForm(true);
+          }}>
+            <Plus size={16} aria-hidden="true" />
             New Purchase
           </button>
-
         </div>
-
-      </div>
-
-      {/* =================================================
-          ALERTS
-      ================================================= */}
+      </header>
 
       {error && (
-        <div className="purchases-alert purchases-alert-error">
-
-          <strong>
-            Error:
-          </strong>
-
-          <span>
-            {error}
-          </span>
-
-          <button
-            type="button"
-            onClick={() =>
-              setError("")
-            }
-            aria-label="Close error"
-          >
-            <X size={16} />
+        <div className={financial.notice} data-tone="error" role="alert">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError("")} aria-label="Close error">
+            <X size={16} aria-hidden="true" />
           </button>
-
         </div>
       )}
 
       {success && (
-        <div className="purchases-alert purchases-alert-success">
-
-          <strong>
-            Success:
-          </strong>
-
-          <span>
-            {success}
-          </span>
-
-          <button
-            type="button"
-            onClick={() =>
-              setSuccess("")
-            }
-            aria-label="Close success"
-          >
-            <X size={16} />
+        <div className={financial.notice} data-tone="success" role="status">
+          <span>{success}</span>
+          <button type="button" onClick={() => setSuccess("")} aria-label="Close success">
+            <X size={16} aria-hidden="true" />
           </button>
-
         </div>
       )}
 
-      {/* =================================================
-          KPI
-      ================================================= */}
-
-      <section className="purchases-kpi-grid">
-
-        <div className="purchases-kpi-card">
-
-          <div className="purchases-kpi-icon">
-            <Receipt size={19} />
-          </div>
-
-          <div>
-
-            <span>
-              Total Purchases
-            </span>
-
-            <strong>
-              {totalPurchases}
-            </strong>
-
-            <small>
-              Purchase records
-            </small>
-
-          </div>
-
-        </div>
-
-        <div className="purchases-kpi-card">
-
-          <div className="purchases-kpi-icon">
-            <Package size={19} />
-          </div>
-
-          <div>
-
-            <span>
-              Purchase Value
-            </span>
-
-            <strong>
-              {formatCurrency(
-                purchaseValue
-              )}
-            </strong>
-
-            <small>
-              Total purchase value
-            </small>
-
-          </div>
-
-        </div>
-
-        <div className="purchases-kpi-card">
-
-          <div className="purchases-kpi-icon">
-            <Truck size={19} />
-          </div>
-
-          <div>
-
-            <span>
-              Paid Amount
-            </span>
-
-            <strong>
-              {formatCurrency(
-                totalPaid
-              )}
-            </strong>
-
-            <small>
-              Amount paid to suppliers
-            </small>
-
-          </div>
-
-        </div>
-
-        <div className="purchases-kpi-card purchases-kpi-highlight">
-
-          <div className="purchases-kpi-icon">
-            <FileText size={19} />
-          </div>
-
-          <div>
-
-            <span>
-              Outstanding
-            </span>
-
-            <strong>
-              {formatCurrency(
-                totalOutstanding
-              )}
-            </strong>
-
-            <small>
-              Supplier balance
-            </small>
-
-          </div>
-
-        </div>
-
+      <section className={`ib-kpis ${directory.stats}`} aria-label="Purchase summary" aria-busy={loading}>
+        <MetricCard label="Total Purchases" value={loading ? "—" : totalPurchases} icon={Receipt} />
+        <MetricCard label="Purchase Value" value={loading ? "—" : formatCurrency(purchaseValue)} icon={Package} />
+        <MetricCard label="Paid Amount" value={loading ? "—" : formatCurrency(totalPaid)} icon={Truck} />
+        <MetricCard label="Outstanding" value={loading ? "—" : formatCurrency(totalOutstanding)} icon={FileText} featured />
       </section>
 
-      {/* =================================================
-          SEARCH
-      ================================================= */}
-
-      <section className="purchases-toolbar">
-
-        <div className="purchases-search">
-
-          <Search size={17} />
-
-          <input
-            type="text"
-            placeholder="Search bill number, supplier or status..."
-            value={search}
-            onChange={(event) =>
-              setSearch(
-                event.target.value
-              )
-            }
-          />
-
-        </div>
-
-        <div className="purchases-toolbar-count">
-          {filteredPurchases.length} records
-        </div>
-
-      </section>
-
-      {/* =================================================
-          HISTORY
-      ================================================= */}
-
-      <section className="purchases-table-card">
-
-        <div className="purchases-table-heading">
-
+      <section className={`ib-card ${directory.directory}`} aria-labelledby="purchase-history">
+        <div className={`ib-card-head ${directory.directoryHeading}`}>
           <div>
-
-            <h2>
-              Purchase History
-            </h2>
-
-            <p>
-              Supplier purchases and
-              payment status.
+            <h2 id="purchase-history">Purchase History</h2>
+            <p role="status">
+              {loading ? "Loading purchase records…" : `${filteredPurchases.length} ${filteredPurchases.length === 1 ? "purchase" : "purchases"}`}
             </p>
-
           </div>
 
-          <span>
-            {filteredPurchases.length} purchases
-          </span>
-
+          <div className={directory.search}>
+            <Search size={15} aria-hidden="true" />
+            <input type="search" aria-label="Search purchases" placeholder="Bill number, supplier, or status"
+              value={search} onChange={(event) => setSearch(event.target.value)} />
+          </div>
         </div>
 
         {loading ? (
-          <div className="purchases-loading">
-
-            <RefreshCw
-              size={22}
-              className="purchases-spin"
-            />
-
-            <span>
-              Loading purchases...
-            </span>
-
+          <div className={directory.empty} role="status">Loading purchases…</div>
+        ) : !filteredPurchases.length ? (
+          <div className={directory.empty}>
+            <span className="ib-kpi-icon"><Package size={16} aria-hidden="true" /></span>
+            <h3>{search.trim() || error ? "No purchases found" : "No purchases yet"}</h3>
+            <p>
+              {error ? "Refresh to try loading purchases again."
+                : search.trim() ? "Try another bill number, supplier, or payment status."
+                  : "Create your first purchase to get started."}
+            </p>
           </div>
         ) : (
-          <div className="purchases-table-wrap">
-
-            <table className="purchases-table">
-
-              <thead>
-
-                <tr>
-                  <th>
-                    Bill Number
-                  </th>
-
-                  <th>
-                    Date
-                  </th>
-
-                  <th>
-                    Supplier
-                  </th>
-
-                  <th>
-                    Total
-                  </th>
-
-                  <th>
-                    Paid
-                  </th>
-
-                  <th>
-                    Balance
-                  </th>
-
-                  <th>
-                    Status
-                  </th>
-
-                  <th>
-                    Action
-                  </th>
+          <div className={directory.tableWrap}>
+            <table className={`${directory.table} ${financial.table}`} role="table" aria-labelledby="purchase-history">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Bill number</th>
+                  <th scope="col" role="columnheader">Date</th>
+                  <th scope="col" role="columnheader" className={financial.counterparty}>Supplier</th>
+                  <th scope="col" role="columnheader" className={directory.number}>Total</th>
+                  <th scope="col" role="columnheader" className={directory.number}>Paid</th>
+                  <th scope="col" role="columnheader" className={directory.number}>Balance</th>
+                  <th scope="col" role="columnheader" className={financial.paymentStatus}>Status</th>
+                  <th scope="col" role="columnheader" className={directory.actions}>Actions</th>
                 </tr>
-
               </thead>
-
-              <tbody>
-
-                {filteredPurchases.length ===
-                0 ? (
-                  <tr>
-
-                    <td colSpan={8}>
-
-                      <div className="purchases-empty">
-
-                        <Package size={28} />
-
-                        <strong>
-                          No purchases found
-                        </strong>
-
-                        <span>
-                          Create your first
-                          purchase to get
-                          started.
-                        </span>
-
+              <tbody role="rowgroup">
+                {filteredPurchases.map((purchase) => (
+                  <tr key={purchase._id} role="row">
+                    <FinanceCell className={directory.identity}><strong>{purchase.billNumber || "—"}</strong></FinanceCell>
+                    <FinanceCell label="Date">{formatDate(purchase.purchaseDate)}</FinanceCell>
+                    <FinanceCell label="Supplier">
+                      <div className={directory.cellStack}>
+                        <strong>{purchase.supplier?.name || "—"}</strong>
+                        {purchase.supplier?.phone && <span className={directory.muted}>{purchase.supplier.phone}</span>}
                       </div>
-
-                    </td>
-
+                    </FinanceCell>
+                    <FinanceCell label="Total" numeric>{formatCurrency(purchase.grandTotal)}</FinanceCell>
+                    <FinanceCell label="Paid" numeric>{formatCurrency(purchase.paidAmount)}</FinanceCell>
+                    <FinanceCell label="Balance" numeric>
+                      <strong className={purchase.balanceAmount > 0 ? directory.outstanding : undefined}>
+                        {formatCurrency(purchase.balanceAmount)}
+                      </strong>
+                    </FinanceCell>
+                    <FinanceCell label="Status"><PaymentBadge status={purchase.paymentStatus} /></FinanceCell>
+                    <FinanceCell className={directory.actions}>
+                      <RowActionMenu
+                        label={`Actions for purchase ${purchase.billNumber}`}
+                        actions={[
+                          { label: "View Purchase Details", onSelect: () => openPurchase(purchase._id) },
+                          {
+                            label: "Record Payment",
+                            disabled: purchase.balanceAmount <= 0,
+                            onSelect: () => {
+                              setViewPurchase(null);
+                              setPaymentPurchase(purchase);
+                            },
+                          },
+                        ]}
+                      />
+                    </FinanceCell>
                   </tr>
-                ) : (
-                  filteredPurchases.map(
-                    (purchase) => (
-                      <tr
-                        key={
-                          purchase._id
-                        }
-                      >
-
-                        <td>
-                          <strong>
-                            {
-                              purchase.billNumber ||
-                              "—"
-                            }
-                          </strong>
-                        </td>
-
-                        <td>
-                          {formatDate(
-                            purchase.purchaseDate
-                          )}
-                        </td>
-
-                        <td>
-
-                          <div className="purchases-person">
-
-                            <strong>
-                              {
-                                purchase
-                                  .supplier
-                                  ?.name ||
-                                "—"
-                              }
-                            </strong>
-
-                            {purchase
-                              .supplier
-                              ?.phone && (
-                              <span>
-                                {
-                                  purchase
-                                    .supplier
-                                    .phone
-                                }
-                              </span>
-                            )}
-
-                          </div>
-
-                        </td>
-
-                        <td>
-                          {formatCurrency(
-                            purchase.grandTotal
-                          )}
-                        </td>
-
-                        <td>
-                          {formatCurrency(
-                            purchase.paidAmount
-                          )}
-                        </td>
-
-                        <td>
-                          {formatCurrency(
-                            purchase.balanceAmount
-                          )}
-                        </td>
-
-                        <td>
-
-                          <span
-                            className={statusClass(
-                              purchase.paymentStatus
-                            )}
-                          >
-                            {
-                              purchase.paymentStatus ||
-                              "—"
-                            }
-                          </span>
-
-                        </td>
-
-                        <td>
-
-                          <RowActionMenu
-                            label={`Actions for purchase ${purchase.billNumber}`}
-                            actions={[
-                              { label: "View Purchase Details", onSelect: () => openPurchase(purchase._id) },
-                              {
-                                label: "Record Payment",
-                                disabled: purchase.balanceAmount <= 0,
-                                onSelect: () => {
-                                  setViewPurchase(null);
-                                  setPaymentPurchase(purchase);
-                                },
-                              },
-                            ]}
-                          />
-
-                        </td>
-
-                      </tr>
-                    )
-                  )
-                )}
-
+                ))}
               </tbody>
-
             </table>
-
           </div>
         )}
-
       </section>
 
       {/* =================================================

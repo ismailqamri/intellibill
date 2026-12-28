@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "@/components/directory.module.css";
 import RowActionMenu from "@/components/RowActionMenu";
 import { parseSupplierList } from "@/lib/supplierResponses";
 import { usePurchasePaymentRefresh } from "@/lib/purchasePaymentRefresh";
@@ -7,7 +8,7 @@ import { useHasPermission } from "@/lib/usePermission";
 import { useGlobalSearchSync } from "@/hooks/useGlobalSearchSync";
 import { Building2, IndianRupee, Plus, ReceiptText, Search, UserCheck } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import styles from "./suppliers.module.css";
+import supplierStyles from "./suppliers.module.css";
 
 type Supplier = {
   _id: string;
@@ -445,11 +446,11 @@ export default function SuppliersPage() {
               <thead role="rowgroup">
                 <tr role="row">
                   <th scope="col" role="columnheader">Supplier</th>
-                  <th scope="col" role="columnheader" className={styles.contactColumn}>Contact</th>
+                  <th scope="col" role="columnheader" className={supplierStyles.contactColumn}>Contact</th>
                   <th scope="col" role="columnheader" className={styles.gstinColumn}>GSTIN</th>
-                  <th scope="col" role="columnheader" className={styles.creditColumn}>Credit Terms</th>
+                  <th scope="col" role="columnheader" className={supplierStyles.creditColumn}>Credit Terms</th>
                   <th scope="col" role="columnheader" className={`${styles.balanceColumn} ${styles.number}`}>Outstanding Balance</th>
-                  <th scope="col" role="columnheader" className={styles.statusColumn}>Status</th>
+                  <th scope="col" role="columnheader" className={supplierStyles.statusColumn}>Status</th>
                   <th scope="col" role="columnheader" className={styles.actions}>Actions</th>
                 </tr>
               </thead>
@@ -461,7 +462,7 @@ export default function SuppliersPage() {
                   return (
                     <tr key={supplier._id} role="row">
                       <td role="cell" className={styles.identity}>
-                        <div className={styles.supplier}>
+                        <div className={styles.identityContent}>
                           <span className={styles.avatar} aria-hidden="true">
                             {supplier.name.charAt(0).toUpperCase()}
                           </span>
@@ -498,7 +499,7 @@ export default function SuppliersPage() {
                       </td>
                       <td role="cell">
                         <span className={styles.mobileLabel} aria-hidden="true">Status</span>
-                        <span className={styles.status} data-active={active}>
+                        <span className={supplierStyles.status} data-active={active}>
                           {active ? "Active" : "Inactive"}
                         </span>
                       </td>
@@ -526,7 +527,7 @@ export default function SuppliersPage() {
       </section>
 
       {showForm && (
-        <div className={`customers-modal-backdrop ${styles.formBackdrop}`}>
+        <div className={`customers-modal-backdrop ${supplierStyles.formBackdrop}`}>
           <div className="customers-modal" role="dialog" aria-modal="true" aria-labelledby="supplier-form-title">
             <div className="customers-modal-header">
               <div>
@@ -678,7 +679,7 @@ export default function SuppliersPage() {
                   />
                 </label>
 
-                <label className={`customers-form-full ${styles.checkbox}`}>
+                <label className={`customers-form-full ${supplierStyles.checkbox}`}>
                   <input
                     type="checkbox"
                     checked={form.isActive}

@@ -1,13 +1,37 @@
 .scope {
   color: var(--ib-ink-soft);
-  font-size: 14px;
+  font-size: 12px;
   margin: 0 0 10px;
 }
 
-.notes {
-  min-width: 150px;
-  max-width: 280px;
-  overflow-wrap: anywhere;
+.notice {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--ib-good);
+  border-radius: 9px;
+  background: var(--ib-good-bg);
+  color: color-mix(in srgb, var(--ib-good) 55%, var(--ib-ink));
+}
+
+.filters {
+  margin-bottom: 14px;
+}
+
+.filters .search {
+  flex-grow: 2;
+}
+
+.pagination {
+  justify-content: flex-end;
+  margin-top: 14px;
+  color: var(--ib-ink-soft);
+  font-size: 12px;
+}
+
+@container directory (max-width: 650px) {
+  .filters .search {
+    flex-basis: 100%;
+  }
 }
 
 .detail {
@@ -44,12 +68,4 @@
   margin: 4px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.header button {
-  background: var(--ib-primary);
-  border-color: var(--ib-primary);
-  color: var(--ib-primary-ink);
-  font-weight: 700;
-  white-space: nowrap;
 }
