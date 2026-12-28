@@ -22,7 +22,6 @@ const supplierCreditRoutes =require("./routes/supplierCreditRoutes");
 const gstReportRoutes = require("./routes/gstReportRoutes");
 const salesReportRoutes = require("./routes/salesReportRoutes");
 const purchaseReportRoutes = require("./routes/purchaseReportRoutes");
-const salesPredictionRoutes = require("./routes/salesPredictionRoutes");
 
 dotenv.config();
 
@@ -60,7 +59,6 @@ app.use("/api/supplier-credits",supplierCreditRoutes);
 app.use("/api/reports", gstReportRoutes);
 app.use("/api/reports", salesReportRoutes);
 app.use("/api/reports", purchaseReportRoutes);
-app.use("/api/sales-prediction", salesPredictionRoutes.router);
 
 
 app.get("/", (req, res) => {
